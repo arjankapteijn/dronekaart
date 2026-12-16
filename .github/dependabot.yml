@@ -11,3 +11,7 @@ updates:
     directory: "/"
     schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Europe/Amsterdam" }
     commit-message: { prefix: "ci" }
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Europe/Amsterdam" }
+    commit-message: { prefix: "test" }

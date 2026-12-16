@@ -100,6 +100,7 @@
     items.sort((a, b) => b.niveau - a.niveau);
     const rijen = uren ? R.weer(uren[uur], k.drone, k.hoogte) : null;
     const nz = R.ergste(items), nw = rijen ? R.ergste(rijen) : 1, n = Math.max(nz, nw);
+    vak.dataset.niveau = n; // vast punt voor de browsertests, los van tekst en opmaak
 
     const kop = el("div", `kop n${n}`);
     kop.append(el("strong", "", ["Geen belemmering gevonden", "Let op: eerst controleren", "Niet vliegen"][n]));

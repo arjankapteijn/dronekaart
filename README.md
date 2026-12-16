@@ -17,7 +17,14 @@ Geen account, cookies of statistieken. Locaties gaan niet naar deze server. De w
 ## Draaien
 `docker compose up -d` met [compose.yaml](compose.yaml), achter een reverse proxy met https (nodig voor de locatie). De container ververst de zones elke dag zelf.
 
-Elke push naar `main` bouwt een nieuw image op `ghcr.io`.
+Elke push naar `main` bouwt een nieuw image op `ghcr.io`, als de tests slagen.
 
 ## Ontwikkelen
 `npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`.
+
+## Testen
+- `npm test`: regels, zonedata, server en ophaalscript. Heeft geen installatie of internet nodig.
+- `npm ci` en daarna `npm run test:browser`: de app in Chrome, met nepantwoorden voor weer, Kp-index en plaatszoeker. Chrome moet geïnstalleerd zijn.
+- `npm run test:bron`: controleert of de echte bronnen nog de verwachte vorm hebben. Draait elke maandag op GitHub en houdt publiceren niet tegen.
+
+Faalt een van de eerste twee, dan komt er geen nieuw image. De tests gebruiken poort 8206 en alleen openbare plekken; zet er geen persoonsgegevens in.
