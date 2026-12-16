@@ -7,15 +7,16 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 
-const HIER = import.meta.dirname, OUD = "window.ZONES=\"vorige goede versie\";\n";
+const HIER = import.meta.dirname, OUD = "window.ZONES={\"zones\":[]};\n", OUD_NATUUR = "window.NATUUR={\"natura\":[],\"grens\":[]};\n";
 const voorbeeld = (naam) => readFile(join(HIER, "voorbeeld", naam), "utf8");
 const gebied = { type: "Polygon", coordinates: [[[5, 52], [5.1, 52], [5.1, 52.1], [5, 52.1], [5, 52]]] };
 
 // Een geldige bron; elke test past daar één ding aan.
 async function geldigeBron() {
   const zones = JSON.parse(await voorbeeld("zones.json"));
-  // Het script weigert een verdacht klein bestand: vul aan tot boven de ondergrens.
-  zones.features.push(...Array.from({ length: 500 }, () => structuredClone(zones.features[0])));
+  // Het script weigert een verdacht klein bestand en een bestand zonder deze luchthavens.
+  const kopie = (coordinates) => { const z = structuredClone(zones.features[0]); if (coordinates) z.geometry.coordinates = coordinates; return z; };
+  zones.features.push(...[[4.7612, 52.3095], [4.44, 51.957], [6.58, 53.125]].map(kopie), ...Array.from({ length: 500 }, () => kopie()));
   return {
     "luchtvaartindetoekomst.nl": { body: await voorbeeld("pagina.html") },
     "fileid=20": { body: zones },
@@ -24,17 +25,18 @@ async function geldigeBron() {
   };
 }
 
-async function haalOp(t, bron) {
+async function haalOp(t, bron, { vorig = OUD, vorigeNatuur = OUD_NATUUR, opties = [] } = {}) {
   const map = await mkdtemp(join(tmpdir(), "dronekaart-"));
   t.after(() => rm(map, { recursive: true, force: true }));
   const nepbron = join(map, "nepbron.json"), data = join(map, "data");
   await mkdir(data);
   await writeFile(nepbron, JSON.stringify(bron));
-  await writeFile(join(data, "zones.js"), OUD);
-  const { status, stderr } = spawnSync(process.execPath, ["--import", pathToFileURL(join(HIER, "nepbron.mjs")).href, join(HIER, "../update-zones.mjs")],
+  await writeFile(join(data, "zones.js"), vorig);
+  await writeFile(join(data, "natuur.js"), vorigeNatuur);
+  const { status, stderr } = spawnSync(process.execPath, ["--import", pathToFileURL(join(HIER, "nepbron.mjs")).href, join(HIER, "../update-zones.mjs"), ...opties],
     { encoding: "utf8", env: { PATH: process.env.PATH, DATA_DIR: data, NEPBRON: nepbron } });
   const lees = async (naam) => { const window = {}; new Function("window", await readFile(join(data, naam), "utf8"))(window); return window; };
-  return { status, stderr, lees, bestanden: await readdir(data), zonesjs: await readFile(join(data, "zones.js"), "utf8") };
+  return { status, stderr, lees, bestanden: await readdir(data), zonesjs: await readFile(join(data, "zones.js"), "utf8"), natuurjs: await readFile(join(data, "natuur.js"), "utf8") };
 }
 
 test("ontleedt cirkels, vlakken met gaten, voeten, taal en tijden", async (t) => {
@@ -62,10 +64,23 @@ const WEIGER = [
   ["de JSON-link ontbreekt", (b) => { pagina(b).body = pagina(b).body.replace(/<p>.*JSON.*<\/p>/, ""); }, /link/i],
   ["de link wijst naar een andere host", (b) => { pagina(b).body = pagina(b).body.replaceAll("www.nieuwsienw.nl", "nieuwsienw.nl.example.com"); }, /host/i],
   ["de host lijkt alleen op de echte", (b) => { pagina(b).body = pagina(b).body.replaceAll("www.nieuwsienw.nl", "nepnieuwsienw.nl"); }, /host/i],
+  ["de link gebruikt geen https", (b) => { pagina(b).body = pagina(b).body.replaceAll("https://www.nieuwsienw.nl", "http://www.nieuwsienw.nl"); }, /https/i],
+  ["de download verwijst door naar een andere host", (b) => { b["elders.example"] = { body: zones(b) }; b["fileid=20"] = { naar: "https://elders.example/zones" }; }, /doorverwijzing/i],
+  ["de pagina is veel te groot", (b) => { pagina(b).body += " ".repeat(2e6); }, /te groot/i],
   ["er zijn te weinig zones", (b) => { zones(b).features.length = 500; }, /weinig zones/i],
   ["een zone heeft een onbekende vorm", (b) => { zones(b).features[1].geometry.type = "LineString"; }, /vorm/i],
   ["een cirkel heeft geen straal", (b) => { delete zones(b).features[0].geometry.extent; }, /straal/i],
   ["de uitgiftedatum ontbreekt", (b) => { delete zones(b).metadata.issued; }, /datum/i],
+  ["de ingangsdatum ontbreekt", (b) => { delete zones(b).metadata.validFrom; }, /datum/i],
+  ["het bestand geldt nog niet", (b) => { zones(b).metadata.validFrom = new Date(Date.now() + 864e5).toISOString(); }, /geldt pas vanaf/i],
+  ["lengte- en breedtegraad zijn omgewisseld", (b) => { for (const { geometry: g } of zones(b).features) if (g.type === "Point") g.coordinates.reverse(); }, /buiten Nederland/i],
+  ["een punt van een vlak ligt buiten Nederland", (b) => { zones(b).features[1].geometry.coordinates[0][1] = [52, 5.2]; }, /buiten Nederland/i],
+  ["een vlak heeft geen rand", (b) => { zones(b).features[1].geometry.coordinates = [[]]; }, /rand/i],
+  ["de straal staat in kilometers", (b) => { for (const { geometry: g } of zones(b).features) if (g.extent) g.extent.radius /= 1000; }, /straal/i],
+  ["de hoogte-eenheid is onbekend", (b) => { zones(b).features[1].geometry.layer.uom = "FT"; }, /eenheid/i],
+  ["de hoogte ontbreekt", (b) => { delete zones(b).features[1].geometry.layer.lower; }, /hoogte/i],
+  ["een luchthaven is niet meer verboden", (b) => { zones(b).features.splice(2, 1); }, /Schiphol/],
+  ["een natuurgebied ligt buiten Nederland", (b) => { b.natura2000.body.features[0].geometry = { type: "Polygon", coordinates: [gebied.coordinates[0].map(([x, y]) => [y, x])] }; }, /buiten Nederland/i],
   ["de einddatum ontbreekt", (b) => { delete zones(b).metadata.validTo; }, /datum/i],
   ["de landsgrens is leeg", (b) => { b.landgebied.body.features = []; }, /landsgrens/i],
   ["de bron geeft een foutpagina", (b) => { b["fileid=20"].status = 503; }, /503/],
@@ -78,5 +93,37 @@ for (const [naam, verander, melding] of WEIGER)
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, melding);
     assert.equal(r.zonesjs, OUD);
-    assert.deepEqual(r.bestanden, ["zones.js"]);
+    assert.equal(r.natuurjs, OUD_NATUUR);
+    assert.deepEqual(r.bestanden.sort(), ["natuur.js", "zones.js"]);
   });
+
+test("weigert veel minder zones of natuurgebieden dan de vorige keer, tenzij je dat zelf toestaat", async (t) => {
+  const leeg = (n) => Array.from({ length: n }, () => ({})), bron = await geldigeBron(), nu = zones(bron).features.length;
+  const vorig = (n) => ({ vorig: `window.ZONES=${JSON.stringify({ zones: leeg(n) })};\n` }), natuur = { vorigeNatuur: `window.NATUUR=${JSON.stringify({ natura: leeg(2), grens: leeg(1) })};\n` };
+  const minder = await haalOp(t, bron, vorig(Math.ceil(nu / 0.9) + 1));
+  assert.notEqual(minder.status, 0);
+  assert.match(minder.stderr, /minder zones/i);
+  assert.equal((await haalOp(t, bron, vorig(Math.floor(nu / 0.9)))).status, 0, "tot 10% minder mag");
+  assert.match((await haalOp(t, bron, natuur)).stderr, /minder natuurgebieden/i);
+  assert.equal((await haalOp(t, bron, { ...natuur, opties: ["--minder-mag"] })).status, 0);
+});
+
+test("vergelijkt met de zones uit het image als er nog geen vorige versie is", async (t) => {
+  const r = await haalOp(t, await geldigeBron(), { vorig: "kapot" });
+  assert.match(r.stderr, /minder zones/i);
+});
+
+test("een zone zonder naam krijgt een naam, zodat de app de uitleg kan tonen", async (t) => {
+  const bron = await geldigeBron();
+  zones(bron).features[0].properties.name = [];
+  const r = await haalOp(t, bron);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal((await r.lees("zones.js")).ZONES.zones[0].naam, "Naamloze zone");
+});
+
+test("een vreemde pagina laat het zoeken naar de link niet vastlopen", async (t) => {
+  const bron = await geldigeBron(), begin = Date.now();
+  pagina(bron).body = "<a ".repeat(600_000);
+  assert.match((await haalOp(t, bron)).stderr, /link/i);
+  assert.ok(Date.now() - begin < 5000);
+});

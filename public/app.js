@@ -203,7 +203,7 @@
   $("instellingen").onsubmit = (e) => e.preventDefault();
   $("instellingen").oninput = () => { toonInstellingen(); toon(); clearTimeout(wacht); wacht = setTimeout(tekenZones, 150); };
 
-  const oud = (Date.now() - Date.parse(meta.opgehaald)) / 864e5 > 30 || Date.now() > Date.parse(meta.geldigTot);
+  const oud = (Date.now() - Date.parse(meta.opgehaald)) / 864e5 > 3 || Date.now() > Date.parse(meta.geldigTot);
   $("versie").textContent = `Zonebestand uitgegeven op ${tijd(new Date(meta.uitgegeven), { dateStyle: "long" })}, opgehaald op ${tijd(new Date(meta.opgehaald), { dateStyle: "long" })}.` + (oud ? " Dit is mogelijk verouderd: gebruik GoDrone tot de zones zijn bijgewerkt." : "");
   if (oud) $("versie").className = "oud";
   // Op een breed scherm is er ruimte om alles open te tonen.
