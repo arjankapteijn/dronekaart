@@ -141,7 +141,9 @@
     else {
       const strook = el("div"); strook.id = "uren"; strook.setAttribute("role", "group"); strook.setAttribute("aria-label", "Weer per uur");
       uren.forEach((u, i) => {
-        const t = new Date(u.t * 1000), uurtekst = tijd(t, { hour: "2-digit" }).replace(/\D/g, ""), nu = R.ergste(R.weer(u, k.drone, k.hoogte)), b = el("button", `n${nu}`);
+        const t = new Date(u.t * 1000), uurtekst = tijd(t, { hour: "2-digit" }).replace(/\D/g, ""), oordelen = R.weer(u, k.drone, k.hoogte), nu = R.ergste(oordelen), b = el("button", `n${nu}`);
+        // Uren waarin het te donker is om te vliegen krijgen een rustige achtergrond; het kruis blijft.
+        if (oordelen.some((r) => r.naam === "Daglicht" && r.niveau === 2)) b.classList.add("nacht");
         if (i && uurtekst === "00") strook.append(el("span", "dag", tijd(t, { weekday: "short" })));
         b.type = "button"; b.append(icoon(nu), el("span", "", i ? `${uurtekst}u` : "Nu")); b.setAttribute("aria-pressed", i === uur);
         b.onclick = () => { uur = i; toon(); $("uren").querySelectorAll("button")[i].focus({ preventScroll: true }); }; strook.append(b);
