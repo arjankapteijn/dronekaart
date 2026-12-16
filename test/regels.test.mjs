@@ -31,7 +31,7 @@ test("zones: korte, leesbare namen", () => {
     const n = R.naam(z);
     assert.ok(n && n.length <= 60, `te lang: ${n}`); assert.doesNotMatch(n, /bemand luchtverkeer|geografische zone|polygoon|; RPAS|undefined/, n);
   }
-  for (const [lang, kort] of [["CTR Zone 3 Lelystad polygoon1", "Luchthaven Lelystad (CTR-zone 3)"], ["Nabijheid van vliegveld voor bemand luchtverkeer EHKD DE KOOY CTR", "Vliegveld De Kooy"], ["TRAUMAHELIKOPTER landingsplaats DEN HAAG/Haga Ziekenhuis", "Landingsplaats traumahelikopter Den Haag"], ["Defensie oefengebied EHTSA 53 (Beekhuizerzand; RPAS)", "Defensie-oefengebied Beekhuizerzand (EHTSA 53)"], ["Een nieuwe soort zone", "Een nieuwe soort zone"]]) assert.equal(R.naam({ naam: lang }), kort);
+  for (const [lang, kort] of [["CTR Zone 3 Lelystad polygoon1", "Luchthaven Lelystad (CTR-zone 3)"], ["Nabijheid van vliegveld voor bemand luchtverkeer EHKD DE KOOY CTR", "Luchthaven De Kooy"], ["TRAUMAHELIKOPTER landingsplaats DEN HAAG/Haga Ziekenhuis", "Landingsplaats traumahelikopter Den Haag"], ["Defensie oefengebied EHTSA 53 (Beekhuizerzand; RPAS)", "Defensie-oefengebied Beekhuizerzand (EHTSA 53)"], ["Een nieuwe soort zone", "Een nieuwe soort zone"]]) assert.equal(R.naam({ naam: lang }), kort);
 });
 
 test("zones: zone 3 rond een luchthaven mag, met voorwaarde", () => {

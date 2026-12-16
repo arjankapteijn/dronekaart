@@ -7,7 +7,7 @@ test("zonder gegevens over wegen, spoor en hoogspanning: nooit groen, daarna her
   await context.route("**/data/infra.json", (route) => route.fulfill({ status: 404, contentType: "text/plain", body: "Niet gevonden" }));
   await staOp(context, PLEK.domplein);
   await page.goto("/");
-  await expect(plek(page)).toContainText("Spoor, hoogspanning en wegen niet gecontroleerd");
+  await expect(plek(page)).toContainText("Wegen, spoor en hoogspanning niet gecontroleerd");
   await verwachtNiveau(page, 1);
   // Een nieuw gekozen punt laadt het bestand opnieuw.
   await context.unroute("**/data/infra.json");

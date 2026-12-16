@@ -1,18 +1,19 @@
 // Afstand tot wegen, spoor en hoogspanning. Regeling onbemande luchtvaartuigen, artikel 6 en 8:
 // https://wetten.overheid.nl/BWBR0044598/ (geldend vanaf 26 november 2026). Niveaus: zie regels.js.
 import { inVlak, schaal, totLijn } from "./meetkunde.js";
+import T, { zinnen } from "./teksten.js";
 
 // grens: verplichte afstand in meters per subcategorie. marge: de lijn is het midden van de weg of
 // leiding en iets vereenvoudigd; dit telt op bij de grens, zodat de kaart nooit te ruim oordeelt.
 const WEG = { A1: 50, A2: 50, A3: 150 }, SPOOR = { A1: 25, A2: 25, A3: 150 }, STROOM = { A1: 150, A2: 150, A3: 150 };
 const SOORTEN = {
-  weg: { naam: "Weg vanaf 80 km/u", grens: WEG, marge: 15, niveau: 2, extra: "Snelwegen en autowegen tellen altijd mee." },
-  spoor: { naam: "Spoorlijn", grens: SPOOR, marge: 6, niveau: 2, extra: "Metro en sneltram tellen mee." },
-  spoortunnel: { naam: "Spoorlijn in een tunnel", grens: SPOOR, marge: 6, niveau: 2, extra: "De regel geldt ook boven een tunnel." },
-  tram: { naam: "Tramlijn", grens: SPOOR, marge: 6, niveau: 1, extra: "De regeling zegt niet of tram als spoor telt. Houd deze afstand aan of vraag het na." },
-  hoogspanning: { naam: "Hoogspanningslijn", grens: STROOM, marge: 25, niveau: 2 },
-  kabel: { naam: "Ondergrondse hoogspanningskabel", grens: STROOM, marge: 10, niveau: 2, extra: "De regel geldt ook boven een kabel in de grond." },
-  station: { naam: "Hoogspanningsstation", grens: STROOM, marge: 10, niveau: 2 },
+  weg: { grens: WEG, marge: 15, niveau: 2 },
+  spoor: { grens: SPOOR, marge: 6, niveau: 2 },
+  spoortunnel: { grens: SPOOR, marge: 6, niveau: 2 },
+  tram: { grens: SPOOR, marge: 6, niveau: 1 },
+  hoogspanning: { grens: STROOM, marge: 25, niveau: 2 },
+  kabel: { grens: STROOM, marge: 10, niveau: 1 },
+  station: { grens: STROOM, marge: 10, niveau: 2 },
 };
 
 // Zet de verschillen uit data/infra.json om naar lijnen met [lengte, breedte] en een omhullende.
@@ -52,17 +53,17 @@ const meters = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000)
 // Oordeel op een punt. `onzeker` is de foutmarge van de gps in meters.
 // Zonder gegevens komt er altijd een 'let op', dus nooit een groen oordeel.
 function toets(infra, lon, lat, sub, onzeker = 0) {
-  if (!infra) return { items: [{ naam: "Spoor, hoogspanning en wegen niet gecontroleerd", niveau: 1, uitleg: "De gegevens zijn nog niet geladen. Controleer dit in GoDrone." }], dichtbij: "" };
+  if (!infra) return { items: [{ niveau: 1, ...T.afstand.ontbreekt }], dichtbij: "" };
   const items = [], rest = [];
   for (const [soort, s] of Object.entries(SOORTEN)) {
-    const d = afstand(infra, soort, lon, lat), grens = s.grens[sub], over = d - grens - s.marge;
-    if (over > onzeker) { if (d < Infinity) rest.push([d, s.naam.toLowerCase()]); continue; }
+    const { naam, extra } = T.lijnen[soort], d = afstand(infra, soort, lon, lat), grens = s.grens[sub], over = d - grens - s.marge;
+    if (over > onzeker) { if (d < Infinity) rest.push([d, naam.toLowerCase()]); continue; }
     const zeker = over <= 0;
-    items.push({ naam: s.naam, niveau: zeker ? s.niveau : 1,
-      uitleg: `${zeker ? "" : `Mogelijk te dichtbij: je locatie is nauwkeurig tot ongeveer ${Math.round(onzeker)} m. `}Op ongeveer ${meters(d)}. In ${sub} moet dat minstens ${grens} m zijn.${zeker && d > grens ? ` De kaart meet vanaf het midden en telt daarom ${s.marge} m extra.` : ""}${s.extra ? " " + s.extra : ""}` });
+    items.push({ naam, niveau: zeker ? s.niveau : 1,
+      uitleg: zinnen(!zeker && T.afstand.misschien, !zeker && T.locatie.goed(Math.round(onzeker)), T.afstand.regel(meters(d), sub, grens), zeker && d > grens && T.afstand.marge(s.marge), extra) });
   }
   rest.sort((a, b) => a[0] - b[0]);
-  return { items, dichtbij: rest.slice(0, 3).map(([d, n]) => `${n} op ${meters(d)}`).join(", ") };
+  return { items, dichtbij: rest.slice(0, 3).map(([d, n]) => T.afstand.op(n, meters(d))).join(", ") };
 }
 
 // Lijnen binnen een kaartuitsnede.

@@ -43,7 +43,7 @@ export const test = basis.extend({
   }, { auto: true }],
 });
 
-// 0 geen belemmering, 1 let op, 2 niet vliegen.
+// 0 geen beperking, 1 let op, 2 niet vliegen.
 export const verwachtNiveau = (page, n) => expect(page.locator("#oordeel")).toHaveAttribute("data-niveau", n instanceof RegExp ? n : String(n));
 export async function staOp(context, plek, accuracy = 10) {
   await context.grantPermissions(["geolocation"]);

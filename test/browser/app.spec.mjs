@@ -36,11 +36,11 @@ test("zones van meer dan drie dagen oud: de app waarschuwt en is niet meer groen
   await zonesVan(context, () => new Date(NU.getTime() - dagen * 864e5).toISOString());
   await page.goto("/");
   await expect(page.locator("#versie")).toContainText("opgehaald op");
-  await expect(page.locator("#versie")).not.toContainText("verouderd");
+  await expect(page.locator("#verouderd")).toBeHidden();
   await verwachtNiveau(page, 0);
   dagen = 4;
   await page.reload();
-  await expect(page.locator("#versie")).toContainText("verouderd");
+  await expect(page.locator("#verouderd")).toBeVisible();
   await verwachtNiveau(page, 1);
 });
 
@@ -96,7 +96,7 @@ test("laden de zones niet, dan zegt de app dat", async ({ page, context, nep }) 
   nep.scriptfoutMag = true;
   await context.route("**/data/zones.json", (route) => route.fulfill({ status: 503 }));
   await page.goto("/");
-  await expect(page.locator("#oordeel")).toContainText("De dronezones laden lukt niet");
+  await expect(page.locator("#oordeel")).toContainText("De app kan de zones niet ophalen");
 });
 
 test("A3: de app wijst op de afstand tot bebouwing en is nooit groen", async ({ page, context }) => {
@@ -239,7 +239,7 @@ for (const width of [320, 390, 768, 834, 1440]) test(`'Mijn locatie' staat naast
   // Geen toestemming: de treffers maken plaats voor de melding.
   await context.clearPermissions();
   await hier.click();
-  await expect(melding).toContainText(/geen toestemming|niet te bepalen/);
+  await expect(melding).toContainText(/geen toestemming|niet bepalen/);
   await expect(treffers).toBeEmpty();
   await expect(hier).toBeEnabled();
   expect(await overlap()).toEqual([]);

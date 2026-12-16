@@ -16,7 +16,7 @@ const niveau = (infra, m, sub, onzeker) => Math.max(0, ...I.toets(infra, oost(m)
 
 test("afstanden uit artikel 6 en 8, met marge", () => {
   // [soort, afstand A1/A2, afstand A3, marge, niveau]
-  for (const [soort, a, a3, marge, n] of [["weg", 50, 150, 15, 2], ["spoor", 25, 150, 6, 2], ["spoortunnel", 25, 150, 6, 2], ["tram", 25, 150, 6, 1], ["hoogspanning", 150, 150, 25, 2], ["kabel", 150, 150, 10, 2]]) {
+  for (const [soort, a, a3, marge, n] of [["weg", 50, 150, 15, 2], ["spoor", 25, 150, 6, 2], ["spoortunnel", 25, 150, 6, 2], ["tram", 25, 150, 6, 1], ["hoogspanning", 150, 150, 25, 2], ["kabel", 150, 150, 10, 1]]) {
     const infra = nep(soort);
     for (const [sub, grens] of [["A1", a], ["A2", a], ["A3", a3]]) {
       for (const m of [0, grens - 1, grens + marge - 1]) assert.equal(niveau(infra, m, sub), n, `${soort} ${sub} op ${m} m`);
@@ -34,7 +34,7 @@ test("een punt midden op een hoogspanningsstation ligt op 0 m", () => {
 test("onnauwkeurige gps geeft 'let op', geen verbod en geen groen", () => {
   assert.equal(niveau(nep("weg"), 100, "A1", 10), 0);
   assert.equal(niveau(nep("weg"), 100, "A1", 60), 1);
-  assert.match(I.toets(nep("weg"), oost(100), 52, "A1", 60).items[0].uitleg, /Mogelijk te dichtbij/);
+  assert.match(I.toets(nep("weg"), oost(100), 52, "A1", 60).items[0].uitleg, /Mogelijk ben je te dichtbij/);
 });
 
 test("binnen de marge legt de tekst uit waarom het te dichtbij is", () => {
