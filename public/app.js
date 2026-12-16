@@ -157,7 +157,7 @@
       tabel.append(tb); rest.append(strook, tabel, el("p", "stil", "Let op begint bij 70% van de windlimiet. Windstoten zijn berekend voor 10 m; hoger zijn ze vaak sterker."));
       // CC BY 4.0: naam en licentie horen zichtbaar bij de weergegevens.
       const bron = el("p", "stil"), link = (t, u) => { const l = el("a", "", t); l.href = u; l.target = "_blank"; l.rel = "noopener"; return l; };
-      bron.append("Bron: ", link("Open-Meteo", "https://open-meteo.com/"), " met KNMI-model, ", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.nl"), ", hier beoordeeld voor je drone."); rest.append(bron);
+      bron.append("Bron: ", link("Open-Meteo", "https://open-meteo.com/"), " met KNMI-model en regenkans van ECMWF, ", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.nl"), ", hier beoordeeld voor je drone."); rest.append(bron);
       strook.scrollLeft = schuif;
     }
     const wet = el("p", "stil", `${licht.uitleg} Buiten de daglichtperiode is vliegen verboden, ook met een knipperlicht op je drone. De tijden zijn in heel Nederland gelijk. `), bron = el("a", "", "Besluit luchtverkeer 2014, artikel 18");
