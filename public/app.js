@@ -38,7 +38,18 @@ let punt = null, uren = null, weerfout = "", uur = 0, aanvraag = 0, lichtstand =
 // --- Instellingen ---
 for (const d of drones) $("drone").add(new Option(d.naam, d.id));
 $("drone").add(new Option(T.drone.eigen, "eigen"));
-try { const b = JSON.parse(localStorage.getItem("dronekaart") ?? "{}"); if ([...$("drone").options].some((o) => o.value === b.drone)) $("drone").value = b.drone; else $("drone").value = "mini-4-pro"; if (b.hoogte >= 10 && b.hoogte <= 120) $("hoogte").value = b.hoogte; $("a2").checked = !!b.a2; } catch { $("drone").value = "mini-4-pro"; }
+$("drone").value = "mini-4-pro";
+// Deze velden onthoudt de browser. Een bewaarde waarde die niet (meer) kan, wordt weer de standaard.
+const VELDEN = { drone: "drone", hoogte: "hoogte", wind: "e-wind", tmin: "e-tmin", tmax: "e-tmax", sub: "e-sub" };
+try {
+  const bewaard = JSON.parse(localStorage.getItem("dronekaart")) ?? {};
+  for (const [naam, id] of Object.entries(VELDEN)) {
+    const veld = $(id), standaard = veld.value;
+    veld.value = bewaard[naam] ?? standaard;
+    if (!veld.value || !veld.validity.valid) veld.value = standaard;
+  }
+  $("a2").checked = !!bewaard.a2;
+} catch {}
 
 function keuze() {
   const getal = (id, std) => (Number.isFinite($(id).valueAsNumber) ? $(id).valueAsNumber : std);
@@ -51,7 +62,7 @@ function toonInstellingen() {
   $("eigen").hidden = d.id !== "eigen"; $("a2rij").hidden = d.klasse !== "C2";
   $("hoogteuit").textContent = `${hoogte} m`;
   $("dronefeit").textContent = zinnen(d.klasse && T.drone.feiten(T.drone.label(d.klasse), d.gewicht.replace("<", T.drone.onder), Math.round(d.wind * 3.6)), T.drone.subcategorie(sub, T.drone.sub[sub]));
-  try { localStorage.setItem("dronekaart", JSON.stringify({ drone: $("drone").value, hoogte, a2: $("a2").checked })); } catch {}
+  try { localStorage.setItem("dronekaart", JSON.stringify({ ...Object.fromEntries(Object.entries(VELDEN).map(([naam, id]) => [naam, $(id).value])), a2: $("a2").checked })); } catch {}
 
   $("samenvatting").textContent = T.drone.samenvatting($("drone").selectedOptions[0].text.replace(/ \(.*/, ""), hoogte);
   $("subregel").textContent = `${sub}: ${T.drone.sub[sub]}`;

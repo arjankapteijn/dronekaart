@@ -284,3 +284,28 @@ test.describe("service worker", () => {
     await expect(versie).toContainText(eergisteren);
   });
 });
+
+test("instellingen blijven bewaard na herladen, ook die van een eigen drone", async ({ page }) => {
+  const open = () => page.locator("#instelvak").evaluate((e) => { e.open = true; });
+  const zet = { "#e-wind": "12.5", "#e-tmin": "-5", "#e-tmax": "35", "#hoogte": "60" };
+  await page.goto("/"); await open();
+  await page.locator("#drone").selectOption("eigen");
+  for (const [veld, waarde] of Object.entries(zet)) await page.locator(veld).fill(waarde);
+  await page.locator("#e-sub").selectOption("A1");
+  await page.reload();
+  for (const [veld, waarde] of Object.entries({ ...zet, "#drone": "eigen", "#e-sub": "A1" })) await expect(page.locator(veld)).toHaveValue(waarde);
+  await expect(page.locator("#dronefeit")).toContainText("A1");
+});
+
+test("bewaarde instellingen: oude vorm werkt, onmogelijke waarden worden de standaard", async ({ page }) => {
+  const bewaar = (tekst) => page.evaluate((t) => localStorage.setItem("dronekaart", t), tekst);
+  const klopt = async (verwacht) => { await page.reload(); for (const [veld, waarde] of Object.entries(verwacht)) await expect(page.locator(veld)).toHaveValue(waarde); };
+  await page.goto("/");
+  await bewaar('{"drone":"mavic-3-pro","hoogte":50,"a2":true}');
+  await klopt({ "#drone": "mavic-3-pro", "#hoogte": "50", "#e-wind": "10", "#e-sub": "A3" });
+  await expect(page.locator("#a2")).toBeChecked();
+  await bewaar('{"drone":"bestaat-niet","wind":"999","tmin":"","tmax":"warm","sub":"A9"}');
+  await klopt({ "#drone": "mini-4-pro", "#hoogte": "120", "#e-wind": "10", "#e-tmin": "0", "#e-tmax": "40", "#e-sub": "A3" });
+  await bewaar("geen json");
+  await klopt({ "#drone": "mini-4-pro", "#e-wind": "10" });
+});
