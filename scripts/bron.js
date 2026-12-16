@@ -1,9 +1,9 @@
 // Gedeeld door de ophaalscripts: downloaden, bewaren en lijnen vereenvoudigen.
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { schaal, totStuk } from "./public/meetkunde.js";
+import { schaal, totStuk } from "../public/meetkunde.js";
 
-export const IMAGE = join(import.meta.dirname, "public/data");
+export const IMAGE = join(import.meta.dirname, "../public/data");
 // Is een bron echt kleiner geworden? Controleer dat zelf en draai het script met --minder-mag.
 export const minderMag = process.argv.includes("--minder-mag");
 
@@ -29,7 +29,8 @@ export async function bewaar(pad, data) {
 }
 // Een bron die ineens veel kleiner is, klopt meestal niet.
 export function controleerAantal(wat, nu, eerder = 0, mag = minderMag) {
-  if (nu < eerder * 0.9 && !mag) throw new Error(`Veel minder ${wat} dan in de vorige versie (${nu} in plaats van ${eerder}); niet overgenomen.`);
+  if (nu < eerder * 0.9 && !mag)
+    throw new Error(`Veel minder ${wat} dan in de vorige versie (${nu} in plaats van ${eerder}); niet overgenomen.`);
 }
 
 // Graden naar meters en terug, met het midden van Nederland als maat.
@@ -38,16 +39,37 @@ export const naarMeters = (lijn) => lijn.map(([x, y]) => [x * KX, y * KY]);
 export const naarGraden = (lijn) => lijn.map(([x, y]) => [x / KX, y / KY]);
 // Douglas-Peucker; punten en tolerantie in meters. Een ring heeft gelijke eindpunten en wordt daarom eerst op het verste punt gesplitst.
 export function vereenvoudig(p, tol) {
-  const houd = new Uint8Array(p.length), n = p.length - 1;
-  let ver = 0, verD = -1;
-  p.forEach((q, i) => { const d = Math.hypot(q[0] - p[0][0], q[1] - p[0][1]); if (d > verD) { verD = d; ver = i; } });
+  const houd = new Uint8Array(p.length),
+    n = p.length - 1;
+  let ver = 0,
+    verD = -1;
+  p.forEach((q, i) => {
+    const d = Math.hypot(q[0] - p[0][0], q[1] - p[0][1]);
+    if (d > verD) {
+      verD = d;
+      ver = i;
+    }
+  });
   houd[0] = houd[ver] = houd[n] = 1;
-  const stapel = [[0, ver], [ver, n]];
+  const stapel = [
+    [0, ver],
+    [ver, n],
+  ];
   while (stapel.length) {
     const [a, b] = stapel.pop();
-    let max = tol, k = -1;
-    for (let i = a + 1; i < b; i++) { const d = totStuk(...p[i], ...p[a], ...p[b]); if (d > max) { max = d; k = i; } }
-    if (k > 0) { houd[k] = 1; stapel.push([a, k], [k, b]); }
+    let max = tol,
+      k = -1;
+    for (let i = a + 1; i < b; i++) {
+      const d = totStuk(...p[i], ...p[a], ...p[b]);
+      if (d > max) {
+        max = d;
+        k = i;
+      }
+    }
+    if (k > 0) {
+      houd[k] = 1;
+      stapel.push([a, k], [k, b]);
+    }
   }
   return p.filter((_, i) => houd[i]);
 }

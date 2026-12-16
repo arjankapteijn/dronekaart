@@ -1,7 +1,6 @@
 name: CI
+# Alleen voor pull requests. Na het samenvoegen draait docker-publish.yml dezelfde tests.
 on:
-  push:
-    branches: [main]
   pull_request:
 concurrency:
   group: ci-${{ github.ref }}
