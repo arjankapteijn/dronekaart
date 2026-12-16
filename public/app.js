@@ -147,4 +147,12 @@ addEventListener("online", () => {
   laadLijnen();
   if (weerfout) ververs();
 });
-if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && isSecureContext) {
+  const { serviceWorker } = navigator;
+  // Is er een nieuwe versie en ben je nog nergens mee bezig, dan laadt de app die meteen. Anders de volgende keer.
+  if (serviceWorker.controller)
+    serviceWorker.addEventListener("controllerchange", () => {
+      if (!plek && !$("plaats").value) location.reload();
+    });
+  serviceWorker.register("sw.js").catch(() => {});
+}

@@ -18,7 +18,7 @@ export default defineConfig({
   },
   // "app" gebruikt nepantwoorden; "bron" gaat echt het internet op en hoort niet in de gewone CI.
   projects: [
-    { name: "app", testMatch: ["app.spec.js", "infrastructuur.spec.js", "storing.spec.js"] },
+    { name: "app", testMatch: ["app.spec.js", "infrastructuur.spec.js", "storing.spec.js", "versie.spec.js"] },
     { name: "bron", testMatch: "bron.spec.js" },
   ],
   webServer: {

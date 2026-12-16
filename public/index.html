@@ -20,6 +20,25 @@
 <meta property="og:image" content="https://drone.arjankapteijn.nl/icons/icon-512.png">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css">
+<!-- Alles tegelijk ophalen in plaats van na elkaar -->
+<link rel="preload" as="fetch" href="data/zones.json" crossorigin>
+<link rel="preload" as="fetch" href="data/natuur.json" crossorigin>
+<link rel="modulepreload" href="daglicht.js">
+<link rel="modulepreload" href="drones.js">
+<link rel="modulepreload" href="infrastructuur.js">
+<link rel="modulepreload" href="instellingen.js">
+<link rel="modulepreload" href="kaart.js">
+<link rel="modulepreload" href="locatie.js">
+<link rel="modulepreload" href="meetkunde.js">
+<link rel="modulepreload" href="oordeel.js">
+<link rel="modulepreload" href="ophalen.js">
+<link rel="modulepreload" href="plek.js">
+<link rel="modulepreload" href="regels.js">
+<link rel="modulepreload" href="scherm.js">
+<link rel="modulepreload" href="teksten.js">
+<link rel="modulepreload" href="weer.js">
+<link rel="modulepreload" href="zoeken.js">
+<link rel="modulepreload" href="zoekveld.js">
 </head>
 <body>
 <svg hidden aria-hidden="true">
