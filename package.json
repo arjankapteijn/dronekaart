@@ -7,7 +7,8 @@
     "test": "node --test test.mjs \"test/*.test.mjs\"",
     "test:browser": "playwright test --project=app",
     "test:bron": "playwright test --project=bron",
-    "zones": "node update-zones.mjs"
+    "zones": "node update-zones.mjs",
+    "infra": "node update-infra.mjs"
   },
   "engines": {
     "node": ">=24"

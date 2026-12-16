@@ -10,6 +10,6 @@ export default defineConfig({
   timeout: 20_000,
   use: { channel: "chrome", baseURL: `http://127.0.0.1:${POORT}`, locale: "nl-NL", timezoneId: "Europe/Amsterdam", serviceWorkers: "block", trace: "retain-on-failure" },
   // "app" gebruikt nepantwoorden; "bron" gaat echt het internet op en hoort niet in de gewone CI.
-  projects: [{ name: "app", testMatch: "app.spec.mjs" }, { name: "bron", testMatch: "bron.spec.mjs" }],
+  projects: [{ name: "app", testMatch: ["app.spec.mjs", "infrastructuur.spec.mjs"] }, { name: "bron", testMatch: "bron.spec.mjs" }],
   webServer: { command: "node server/server.js", url: `http://127.0.0.1:${POORT}/healthz`, env: { PORT: String(POORT) }, reuseExistingServer: false },
 });
