@@ -12,5 +12,5 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    mem_limit: 384m
+    mem_limit: 512m
     pids_limit: 64
