@@ -1,14 +1,19 @@
 // Alle teksten die de code op het scherm zet. De vaste tekst van de pagina staat in index.html, de namen van de zones in regels.js.
 // Schrijf korte zinnen en gebruik de vaste woorden uit de README; test/teksten.test.mjs controleert die woorden.
+// Zinnen die op meer plekken terugkomen staan hier één keer.
+const TIK = "Tik op de kaart.", TIK_PLEK = "Tik op de kaart voor je eigen plek.", GODRONE = "Controleer dit in GoDrone.";
+// Plakt losse zinnen aan elkaar en slaat lege over.
+export const zinnen = (...z) => z.filter(Boolean).join(" ");
+
 export default {
-  niveau: ["Geen beperking", "Let op", "Niet vliegen"],
+  niveau: ["Goed", "Let op", "Niet vliegen"],
   onbekend: "onbekend",
   laden: "Ophalen...",
 
   // Oordeel bovenaan
   oordeel: {
-    titel: ["Geen beperking gevonden", "Let op", "Niet vliegen"],
-    plek: "Plek", weer: "Weer", licht: "Licht", tijd: "Tijd",
+    goed: "Geen beperking gevonden",
+    plek: "Plek", licht: "Licht", tijd: "Tijd",
     plekGoed: "Geen beperking",
     weerGoed: "Binnen de limieten van je drone",
     weerOnbekend: "Niet gecontroleerd",
@@ -22,7 +27,7 @@ export default {
     eigen: "Andere drone (zelf invullen)",
     label: (klasse) => (klasse === "geen" ? "Zonder Cx-label" : `${klasse}-label`),
     onder: "onder",
-    feiten: (label, gewicht, wind) => `${label}, ${gewicht}, wind tot ${wind} km/u. `,
+    feiten: (label, gewicht, wind) => `${label}, ${gewicht}, wind tot ${wind} km/u.`,
     subcategorie: (sub, uitleg) => `Subcategorie ${sub}: ${uitleg}.`,
     sub: { A1: "vlieg niet boven mensenmenigten", A2: "vlieg niet boven mensen en houd afstand", A3: "blijf ver van mensen en bebouwing" },
     samenvatting: (naam, hoogte) => `${naam}, ${hoogte} m hoog`,
@@ -37,24 +42,24 @@ export default {
     zone: (id) => ` Zone ${id}`,
     nietActief: "Nu niet actief",
     dichtbij: (lijst) => `In de buurt: ${lijst}.`,
-    misschienInZone: (m, uitleg) => `Mogelijk ben je in deze zone. Je locatie is nauwkeurig tot ongeveer ${m} m. ${uitleg}`,
+    misschien: "Mogelijk ben je in deze zone.",
     buitenland: { naam: "Buiten de Nederlandse landsgrens", uitleg: "De app kent alleen Nederland. Gebruik de dronekaart van dat land." },
     landsgrens: { naam: "Vlak bij de landsgrens", uitleg: "Over de grens gelden andere regels. Gebruik daar de dronekaart van dat land." },
     natura: (naam) => ({ naam: `Natura 2000: ${naam}`, uitleg: "Soms is vliegen hier verboden. Vraag dit aan de provincie of gebiedsbeheerder." }),
     bebouwing: { naam: "Afstand tot bebouwing", uitleg: "Blijf in A3 minstens 150 m van woon-, winkel-, industrie- en recreatiegebieden. Deze gebieden staan niet op de kaart. Controleer dit zelf." },
-    verouderd: { naam: "Zones mogelijk verouderd", uitleg: "Een nieuw verbod ontbreekt misschien. Controleer deze plek in GoDrone." },
+    verouderd: { naam: "Zones mogelijk verouderd", uitleg: `Een nieuw verbod ontbreekt misschien. ${GODRONE}` },
   },
 
   // Regels van de zones
   zone: {
-    tijden: " Dit geldt op bepaalde tijden. De app gaat voor de zekerheid uit van altijd.",
+    tijden: "Dit geldt op bepaalde tijden. De app gaat voor de zekerheid uit van altijd.",
     dodenherdenkingNu: "Vandaag verboden vanwege Dodenherdenking.",
     dodenherdenking: "Dit verbod geldt alleen tijdens Dodenherdenking op 4 mei.",
     verbodenA3: "Verboden in subcategorie A3.",
-    defensie: " Soms is vliegen hier verboden of heb je toestemming van Defensie nodig. Controleer dit in GoDrone.",
+    defensie: `Soms is vliegen hier verboden of heb je toestemming van Defensie nodig. ${GODRONE}`,
     max30: "Vlieg hier maximaal 30 m boven de grond.",
-    teHoog: (hoogte) => ` Je koos ${hoogte} m.`,
-    tegenstrijdig: "De gegevens over deze zone spreken elkaar tegen. Controleer dit eerst in GoDrone.",
+    teHoog: (hoogte) => `Je koos ${hoogte} m.`,
+    tegenstrijdig: `De gegevens over deze zone spreken elkaar tegen. ${GODRONE}`,
     politie: "Vliegen mag. Verlies je de controle over je drone? Bel dan direct de politie (0900-8844).",
     verboden: "Verboden in de open categorie.",
     onbekend: (regel) => `De app kent deze regel niet. Ga uit van een verbod. De regel is: ${regel}`,
@@ -71,22 +76,20 @@ export default {
     station: { naam: "Hoogspanningsstation" },
   },
   afstand: {
-    ontbreekt: { naam: "Wegen, spoor en hoogspanning niet gecontroleerd", uitleg: "De app heeft deze gegevens nog niet opgehaald. Controleer dit in GoDrone." },
-    misschien: (m) => `Mogelijk ben je te dichtbij. Je locatie is nauwkeurig tot ongeveer ${m} m. `,
+    ontbreekt: { naam: "Wegen, spoor en hoogspanning niet gecontroleerd", uitleg: `De app heeft deze gegevens nog niet opgehaald. ${GODRONE}` },
+    misschien: "Mogelijk ben je te dichtbij.",
     regel: (afstand, sub, grens) => `De afstand is ongeveer ${afstand}. In ${sub} moet dit minstens ${grens} m zijn.`,
-    marge: (m) => ` De app telt ${m} m extra, want de kaart meet vanaf het midden.`,
+    marge: (m) => `De app telt ${m} m extra, want de kaart meet vanaf het midden.`,
     op: (naam, afstand) => `${naam} op ${afstand}`,
   },
 
   // Weer en daglicht
   weer: {
     kop: "Weer",
-    laden: "Weer ophalen...",
     fout: "De app kan het weer niet ophalen. Controleer je verbinding.",
     perUur: "Weer per uur",
     nu: "Nu",
     uur: (u) => `${u}u`,
-    cijfer: ["Goed", "Let op", "Niet vliegen"],
     stoten: "Windstoten", stotenOp: "Windstoten op 10 m",
     wind: (hoogte) => `Wind op ${hoogte} m`,
     max: (wind) => `max ${wind}`,
@@ -113,18 +116,17 @@ export default {
 
   // Plaats zoeken en je locatie
   zoeken: {
-    fout: "De app kan de plaatsen niet ophalen. Tik op de kaart.",
+    fout: `De app kan de plaatsen niet ophalen. ${TIK}`,
     niets: "Niets gevonden. Zoek op een plaats, wijk of buurt.",
-    midden: (plaats) => `Dit is het midden van ${plaats}. Tik op de kaart voor je eigen plek.`,
+    midden: (plaats) => `Dit is het midden van ${plaats}. ${TIK_PLEK}`,
   },
   locatie: {
     bezig: "Locatie bepalen...",
-    https: "Je locatie werkt alleen via https. Tik op de kaart.",
-    browser: "Je browser kan je locatie niet bepalen. Tik op de kaart.",
+    browser: `Je browser kan je locatie niet bepalen. ${TIK}`,
     toestemming: "De app heeft geen toestemming voor je locatie. Sta dit toe in je browser of tik op de kaart.",
     mislukt: "De app kan je locatie niet bepalen. Ga naar buiten of tik op de kaart.",
     goed: (m) => `Je locatie is nauwkeurig tot ongeveer ${m} m.`,
-    onnauwkeurig: (m) => `Je locatie is onnauwkeurig: tot ongeveer ${m} m. Tik op de kaart voor je eigen plek.`,
+    onnauwkeurig: (m) => `Je locatie is onnauwkeurig: tot ongeveer ${m} m. ${TIK_PLEK}`,
   },
 
   bronnen: {

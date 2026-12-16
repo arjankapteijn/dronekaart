@@ -1,7 +1,7 @@
 // Alle beoordelingsregels op één plek. Niveaus: 0 goed, 1 let op, 2 niet vliegen.
 import { klok, periode } from "./daglicht.js";
 import { afstand, inVlak, totLijn } from "./meetkunde.js";
-import T from "./teksten.js";
+import T, { zinnen } from "./teksten.js";
 
 const raakt = (z, x, y) => (z.cirkel ? afstand(x, y, z.cirkel[0], z.cirkel[1]) <= z.cirkel[2] : inVlak(x, y, z.vlak));
 
@@ -56,18 +56,16 @@ function naam(z) {
 // keuze: { sub: "A1"|"A2"|"A3", hoogte: meters, datum: Date }. Geeft null als de zone boven 120 m begint.
 function zone(z, { sub, hoogte, datum }) {
   if (z.onder >= 119) return null;
-  const tijden = z.tijden ? T.zone.tijden : "";
+  const tijden = z.tijden && T.zone.tijden;
   switch (soort(z)) {
     case "dodenherdenking": {
       const dag = new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", day: "numeric", month: "numeric" }).format(datum);
       return dag === "4-5" ? { niveau: 2, uitleg: T.zone.dodenherdenkingNu } : { niveau: 0, uitleg: T.zone.dodenherdenking };
     }
     case "max30": {
-      if (sub === "A3") return { niveau: 2, uitleg: T.zone.verbodenA3 + tijden };
-      const extra = z.type === "REQ_AUTHORIZATION" ? T.zone.defensie : "";
-      return hoogte > 30
-        ? { niveau: 2, uitleg: T.zone.max30 + T.zone.teHoog(hoogte) + extra + tijden }
-        : { niveau: 1, uitleg: T.zone.max30 + extra + tijden };
+      if (sub === "A3") return { niveau: 2, uitleg: zinnen(T.zone.verbodenA3, tijden) };
+      const extra = z.type === "REQ_AUTHORIZATION" && T.zone.defensie, laag = hoogte <= 30;
+      return { niveau: laag ? 1 : 2, uitleg: zinnen(T.zone.max30, !laag && T.zone.teHoog(hoogte), extra, tijden) };
     }
     case "tegenstrijdig":
       return { niveau: 2, uitleg: T.zone.tegenstrijdig };
@@ -75,7 +73,7 @@ function zone(z, { sub, hoogte, datum }) {
       // Zone 3 rond een luchthaven: de open categorie mag hier, met deze ene voorwaarde.
       return { niveau: 1, uitleg: /^Neem direct contact op met de politie in geval van verlies van controle/i.test(z.regel) ? T.zone.politie : z.regel + "." };
     case "verbod":
-      return { niveau: 2, uitleg: T.zone.verboden + tijden };
+      return { niveau: 2, uitleg: zinnen(T.zone.verboden, tijden) };
     default:
       return { niveau: 2, uitleg: T.zone.onbekend(z.regel) };
   }

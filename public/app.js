@@ -2,7 +2,7 @@ import drones from "./drones.js";
 import * as I from "./infrastructuur.js";
 import { inVlak, totLijn } from "./meetkunde.js";
 import * as R from "./regels.js";
-import T from "./teksten.js";
+import T, { zinnen } from "./teksten.js";
 import * as Z from "./zoeken.js";
 
 const $ = (id) => document.getElementById(id);
@@ -15,6 +15,7 @@ async function json(url, opties) {
 const vast = (t) => String(t).replace(/(\d) (?=(?:m|km|km\/u|uur|[a-z]{3,9} \d{4})(?![\p{L}]))/gu, "$1\u00a0");
 const el = (tag, cls, tekst) => { const n = document.createElement(tag); if (cls) n.className = cls; if (tekst != null) n.textContent = vast(tekst); return n; };
 const tijd = (d, o) => new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", ...o }).format(d);
+const dagtijd = (d) => tijd(d, { weekday: "long", hour: "2-digit", minute: "2-digit" });
 const datum = (d) => tijd(new Date(d), { dateStyle: "medium" });
 const link = (t, u) => { const l = el("a", "", t); l.href = u; l.target = "_blank"; l.rel = "noopener"; return l; };
 const [{ zones, meta }, { natura, grens }] = await Promise.all([json("data/zones.json"), json("data/natuur.json")]).catch((e) => {
@@ -49,7 +50,7 @@ function toonInstellingen() {
   const { drone: d, sub, hoogte } = keuze();
   $("eigen").hidden = d.id !== "eigen"; $("a2rij").hidden = d.klasse !== "C2";
   $("hoogteuit").textContent = `${hoogte} m`;
-  $("dronefeit").textContent = (d.klasse ? T.drone.feiten(T.drone.label(d.klasse), d.gewicht.replace("<", T.drone.onder), Math.round(d.wind * 3.6)) : "") + T.drone.subcategorie(sub, T.drone.sub[sub]);
+  $("dronefeit").textContent = zinnen(d.klasse && T.drone.feiten(T.drone.label(d.klasse), d.gewicht.replace("<", T.drone.onder), Math.round(d.wind * 3.6)), T.drone.subcategorie(sub, T.drone.sub[sub]));
   try { localStorage.setItem("dronekaart", JSON.stringify({ drone: $("drone").value, hoogte, a2: $("a2").checked })); } catch {}
 
   $("samenvatting").textContent = T.drone.samenvatting($("drone").selectedOptions[0].text.replace(/ \(.*/, ""), hoogte);
@@ -166,7 +167,7 @@ function toon() {
   // De gps zit er soms naast: noem ook zones die binnen de foutmarge liggen.
   if (marge) for (const z of zones) {
     const o = R.zone(z, { ...k, datum: moment });
-    if (o?.niveau && !R.raakt(z, lon, lat) && R.afstandTot(z, lon, lat) <= marge) items.push({ naam: R.naam(z), id: z.id, niveau: 1, uitleg: T.plek.misschienInZone(Math.round(marge), o.uitleg) });
+    if (o?.niveau && !R.raakt(z, lon, lat) && R.afstandTot(z, lon, lat) <= marge) items.push({ naam: R.naam(z), id: z.id, niveau: 1, uitleg: zinnen(T.plek.misschien, T.locatie.goed(Math.round(marge)), o.uitleg) });
   }
   if (!inNL) items.unshift({ niveau: 2, ...T.plek.buitenland });
   else if (grens.some(bij)) items.push({ niveau: 1, ...T.plek.landsgrens });
@@ -182,13 +183,13 @@ function toon() {
   vak.dataset.niveau = n; // vast punt voor de browsertests, los van tekst en opmaak
 
   const kop = el("div", `kop n${n}`), titel = el("strong"), dl = el("dl");
-  titel.append(icoon(n, ""), T.oordeel.titel[n]);
+  titel.append(icoon(n, ""), n ? T.niveau[n] : T.oordeel.goed);
   const regel = (wat, niveau, tekst) => { const dd = el("dd"); dd.append(icoon(niveau), el("span", "", tekst)); dl.append(el("dt", "", wat), dd); };
   regel(T.oordeel.plek, nz, nz ? oorzaken(items.filter((z) => z.niveau === nz).map((z) => z.naam)) : T.oordeel.plekGoed);
-  regel(T.oordeel.weer, nw, !rijen ? (weerfout ? T.oordeel.weerOnbekend : T.laden) : nw ? oorzaken(weerrijen.filter((r) => r.niveau === nw).map(weernaam)) : T.oordeel.weerGoed);
+  regel(T.weer.kop, nw, !rijen ? (weerfout ? T.oordeel.weerOnbekend : T.laden) : nw ? oorzaken(weerrijen.filter((r) => r.niveau === nw).map(weernaam)) : T.oordeel.weerGoed);
   // Binnen de daglichtperiode volstaan de tijden; anders staat hier wat je moet weten. Onder het weer staat dan ook het verbod.
   regel(T.oordeel.licht, licht.niveau, licht.niveau === 2 ? licht.uitleg : licht.niveau ? licht.waarde[0].toUpperCase() + licht.waarde.slice(1) : licht.grens);
-  if (uur) dl.append(el("dt", "", T.oordeel.tijd), el("dd", "", tijd(moment, { weekday: "long", hour: "2-digit", minute: "2-digit" })));
+  if (uur) dl.append(el("dt", "", T.oordeel.tijd), el("dd", "", dagtijd(moment)));
   kop.append(titel, dl);
   if (weerfout) { const b = el("button", "", T.oordeel.weerOpnieuw); b.type = "button"; b.onclick = () => { weerfout = ""; toon(); haalWeer(); }; kop.append(b); }
   kop.append(link(T.oordeel.godrone, "https://map.godrone.nl/")); vak.append(kop);
@@ -196,13 +197,13 @@ function toon() {
   rest.append(el("h2", "", T.plek.kop));
   if (!items.length) rest.append(el("p", "stil", T.plek.niets));
   const ul = el("ul", "zones");
-  for (const z of items) { const li = el("li"), d = el("div"); d.append(el("b", "", z.naam[0].toUpperCase() + z.naam.slice(1)), el("span", "", z.uitleg)); if (z.id) d.append(el("small", "", T.plek.zone(z.id))); li.append(icoon(z.niveau, z.niveau ? T.niveau[z.niveau] : T.plek.nietActief), d); ul.append(li); }
+  for (const z of items) { const li = el("li"), d = el("div"); d.append(el("b", "", z.naam[0].toUpperCase() + z.naam.slice(1)), el("span", "", z.uitleg)); if (z.id) d.append(el("small", "", T.plek.zone(z.id))); li.append(icoon(z.niveau, z.niveau ? undefined : T.plek.nietActief), d); ul.append(li); }
   rest.append(ul);
   if (lijnen.dichtbij) rest.append(el("p", "stil", T.plek.dichtbij(lijnen.dichtbij)));
 
-  const weerkop = el("h2", "", T.weer.kop); if (uren) weerkop.append(el("small", "", tijd(moment, { weekday: "long", hour: "2-digit", minute: "2-digit" }))); rest.append(weerkop);
+  const weerkop = el("h2", "", T.weer.kop); if (uren) weerkop.append(el("small", "", dagtijd(moment))); rest.append(weerkop);
   if (weerfout) rest.append(el("p", "", weerfout));
-  else if (!rijen) rest.append(el("p", "stil", T.weer.laden));
+  else if (!rijen) rest.append(el("p", "stil", T.laden));
   else {
     const strook = el("div"); strook.id = "uren"; strook.setAttribute("role", "group"); strook.setAttribute("aria-label", T.weer.perUur);
     uren.forEach((u, i) => {
@@ -214,7 +215,7 @@ function toon() {
       b.onclick = () => { uur = i; toon(); $("uren").querySelectorAll("button")[i].focus({ preventScroll: true }); }; strook.append(b);
     });
     const tabel = el("table"), tb = el("tbody");
-    for (const r of rijen) { const tr = el("tr", r.niveau ? "op" : ""), th = el("th", "", r.naam), s = el("td"); th.scope = "row"; if (r.grens) th.append(el("small", "", r.grens)); s.append(icoon(r.niveau, T.weer.cijfer[r.niveau])); tr.append(th, el("td", "", r.waarde), s); tb.append(tr); }
+    for (const r of rijen) { const tr = el("tr", r.niveau ? "op" : ""), th = el("th", "", r.naam), s = el("td"); th.scope = "row"; if (r.grens) th.append(el("small", "", r.grens)); s.append(icoon(r.niveau)); tr.append(th, el("td", "", r.waarde), s); tb.append(tr); }
     tabel.append(tb); rest.append(strook, tabel, el("p", "stil", T.weer.uitleg));
     // CC BY 4.0: naam en licentie horen zichtbaar bij de weergegevens.
     const bron = el("p", "stil"); bron.append(T.weer.bron, link("Open-Meteo", "https://open-meteo.com/"), " (", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.nl"), ")."); rest.append(bron);
@@ -251,8 +252,7 @@ $("plaats").onfocus = () => laadPlaatsen().catch(() => {});
 let meldklok;
 function meld(t, kort) { clearTimeout(meldklok); $("melding").textContent = vast(t); $("melding").hidden = !t; if (kort) meldklok = setTimeout(() => meld(""), 6000); }
 function bepaalLocatie() {
-  if (!isSecureContext) return meld(T.locatie.https);
-  if (!navigator.geolocation) return meld(T.locatie.browser);
+  if (!isSecureContext || !navigator.geolocation) return meld(T.locatie.browser);
   $("hier").disabled = true; $("treffers").replaceChildren(); meld(T.locatie.bezig);
   const klaar = () => { $("hier").disabled = false; };
   navigator.geolocation.getCurrentPosition(

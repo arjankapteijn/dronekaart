@@ -1,7 +1,7 @@
 // Afstand tot wegen, spoor en hoogspanning. Regeling onbemande luchtvaartuigen, artikel 6 en 8:
 // https://wetten.overheid.nl/BWBR0044598/ (geldend vanaf 26 november 2026). Niveaus: zie regels.js.
 import { inVlak, schaal, totLijn } from "./meetkunde.js";
-import T from "./teksten.js";
+import T, { zinnen } from "./teksten.js";
 
 // grens: verplichte afstand in meters per subcategorie. marge: de lijn is het midden van de weg of
 // leiding en iets vereenvoudigd; dit telt op bij de grens, zodat de kaart nooit te ruim oordeelt.
@@ -60,7 +60,7 @@ function toets(infra, lon, lat, sub, onzeker = 0) {
     if (over > onzeker) { if (d < Infinity) rest.push([d, naam.toLowerCase()]); continue; }
     const zeker = over <= 0;
     items.push({ naam, niveau: zeker ? s.niveau : 1,
-      uitleg: (zeker ? "" : T.afstand.misschien(Math.round(onzeker))) + T.afstand.regel(meters(d), sub, grens) + (zeker && d > grens ? T.afstand.marge(s.marge) : "") + (extra ? " " + extra : "") });
+      uitleg: zinnen(!zeker && T.afstand.misschien, !zeker && T.locatie.goed(Math.round(onzeker)), T.afstand.regel(meters(d), sub, grens), zeker && d > grens && T.afstand.marge(s.marge), extra) });
   }
   rest.sort((a, b) => a[0] - b[0]);
   return { items, dichtbij: rest.slice(0, 3).map(([d, n]) => T.afstand.op(n, meters(d))).join(", ") };
