@@ -67,7 +67,7 @@ Deze site en deze drie diensten zien je IP-adres.
 Elke push naar `main` bouwt een nieuw image op `ghcr.io`, als de tests slagen.
 
 ## Ontwikkelen
-`npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. `npm run infra` ververst wegen, spoor en hoogspanning (download van ruim 300 MB, niet in de dagelijkse verversing; doe dit een paar keer per jaar en werk dan de peildata hierboven bij). Weigert `npm run zones` omdat er echt veel minder gebieden zijn, controleer dat dan bij de bron en gebruik `npm run zones -- --minder-mag`. Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`.
+`npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. `npm run infra` ververst wegen, spoor en hoogspanning (download van ruim 300 MB, niet in de dagelijkse verversing; doe dit een paar keer per jaar en werk dan de peildata hierboven bij). Beide scripts weigeren verdachte gegevens en laten dan de vorige goede versie staan. Weigert een script omdat er echt veel minder gebieden of lijnen zijn, controleer dat dan bij de bron en gebruik `npm run zones -- --minder-mag` of `npm run infra -- --minder-mag`. Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`.
 
 ## Testen
 - `npm test`: regels, zonedata, server en ophaalscript. Heeft geen installatie of internet nodig.
