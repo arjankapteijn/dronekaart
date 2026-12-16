@@ -147,6 +147,9 @@
       const tabel = el("table"), tb = el("tbody");
       for (const r of rijen) { const tr = el("tr", r.niveau ? "op" : ""), th = el("th", "", r.naam), s = el("td"); th.scope = "row"; if (r.grens) th.append(el("small", "", r.grens)); s.append(icoon(r.niveau, ["Goed", "Let op", "Niet vliegen"][r.niveau])); tr.append(th, el("td", "", r.waarde), s); tb.append(tr); }
       tabel.append(tb); vak.append(strook, tabel, el("p", "stil", "Let op begint bij 70% van de windlimiet. Windstoten zijn berekend voor 10 m; hoger zijn ze vaak sterker."));
+      // CC BY 4.0: naam en licentie horen zichtbaar bij de weergegevens.
+      const bron = el("p", "stil"), link = (t, u) => { const l = el("a", "", t); l.href = u; l.target = "_blank"; l.rel = "noopener"; return l; };
+      bron.append("Bron: ", link("Open-Meteo", "https://open-meteo.com/"), " met KNMI-model, ", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.nl"), ", hier beoordeeld voor je drone."); vak.append(bron);
       strook.scrollLeft = schuif;
     }
     vak.append(el("h2", "", "Dit staat niet op de kaart"));
