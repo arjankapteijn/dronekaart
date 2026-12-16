@@ -1,6 +1,7 @@
 // Alle beoordelingsregels op één plek. Niveaus: 0 goed, 1 let op, 2 niet vliegen.
 import { klok, periode } from "./daglicht.js";
 import { afstand, inVlak, totLijn } from "./meetkunde.js";
+import T from "./teksten.js";
 
 const raakt = (z, x, y) => (z.cirkel ? afstand(x, y, z.cirkel[0], z.cirkel[1]) <= z.cirkel[2] : inVlak(x, y, z.vlak));
 
@@ -55,28 +56,28 @@ function naam(z) {
 // keuze: { sub: "A1"|"A2"|"A3", hoogte: meters, datum: Date }. Geeft null als de zone boven 120 m begint.
 function zone(z, { sub, hoogte, datum }) {
   if (z.onder >= 119) return null;
-  const tijden = z.tijden ? " Dit geldt op bepaalde tijden. De app gaat voor de zekerheid uit van altijd." : "";
+  const tijden = z.tijden ? T.zone.tijden : "";
   switch (soort(z)) {
     case "dodenherdenking": {
       const dag = new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", day: "numeric", month: "numeric" }).format(datum);
-      return dag === "4-5" ? { niveau: 2, uitleg: "Vandaag verboden vanwege Dodenherdenking." } : { niveau: 0, uitleg: "Dit verbod geldt alleen tijdens Dodenherdenking op 4 mei." };
+      return dag === "4-5" ? { niveau: 2, uitleg: T.zone.dodenherdenkingNu } : { niveau: 0, uitleg: T.zone.dodenherdenking };
     }
     case "max30": {
-      if (sub === "A3") return { niveau: 2, uitleg: "Verboden in subcategorie A3." + tijden };
-      const extra = z.type === "REQ_AUTHORIZATION" ? " Soms is vliegen hier verboden of heb je toestemming van Defensie nodig. Controleer dit in GoDrone." : "";
+      if (sub === "A3") return { niveau: 2, uitleg: T.zone.verbodenA3 + tijden };
+      const extra = z.type === "REQ_AUTHORIZATION" ? T.zone.defensie : "";
       return hoogte > 30
-        ? { niveau: 2, uitleg: `Vlieg hier maximaal 30 m boven de grond. Je koos ${hoogte} m.${extra}${tijden}` }
-        : { niveau: 1, uitleg: `Vlieg hier maximaal 30 m boven de grond.${extra}${tijden}` };
+        ? { niveau: 2, uitleg: T.zone.max30 + T.zone.teHoog(hoogte) + extra + tijden }
+        : { niveau: 1, uitleg: T.zone.max30 + extra + tijden };
     }
     case "tegenstrijdig":
-      return { niveau: 2, uitleg: "De gegevens over deze zone spreken elkaar tegen. Controleer dit eerst in GoDrone." };
+      return { niveau: 2, uitleg: T.zone.tegenstrijdig };
     case "voorwaarde":
       // Zone 3 rond een luchthaven: de open categorie mag hier, met deze ene voorwaarde.
-      return { niveau: 1, uitleg: /^Neem direct contact op met de politie in geval van verlies van controle/i.test(z.regel) ? "Vliegen mag. Verlies je de controle over je drone? Bel dan direct de politie (0900-8844)." : z.regel + "." };
+      return { niveau: 1, uitleg: /^Neem direct contact op met de politie in geval van verlies van controle/i.test(z.regel) ? T.zone.politie : z.regel + "." };
     case "verbod":
-      return { niveau: 2, uitleg: "Verboden in de open categorie." + tijden };
+      return { niveau: 2, uitleg: T.zone.verboden + tijden };
     default:
-      return { niveau: 2, uitleg: "De app kent deze regel niet. Ga uit van een verbod. De regel is: " + z.regel };
+      return { niveau: 2, uitleg: T.zone.onbekend(z.regel) };
   }
 }
 
@@ -90,21 +91,22 @@ function windOp(u, hoogte) {
   return NaN;
 }
 
+// licht: deze rij gaat over daglicht, niet over het weer. kort: de naam voor in het oordeel.
 function weer(u, drone, hoogte, nu) {
   const max = drone.wind * 3.6, km = (v) => `${Math.round(v)} km/u`;
   const wind = (v) => (!Number.isFinite(v) ? 1 : v >= max ? 2 : v >= max * 0.7 ? 1 : 0);
-  const of = (v, f) => (Number.isFinite(v) ? f(v) : "onbekend");
+  const of = (v, f) => (Number.isFinite(v) ? f(v) : T.onbekend);
   const op = windOp(u, hoogte);
   return [
-    { naam: "Windstoten op 10 m", waarde: of(u.stoot, km), grens: `max ${km(max)}`, niveau: wind(u.stoot) },
-    { naam: `Wind op ${hoogte} m`, waarde: of(op, km), grens: `max ${km(max)}`, niveau: wind(op) },
-    { naam: "Regen", waarde: of(u.regen, (v) => `${v.toLocaleString("nl-NL")} mm`) + (Number.isFinite(u.kans) ? `, kans ${u.kans}%` : ""), grens: "droog",
+    { naam: T.weer.stotenOp, kort: T.weer.stoten, waarde: of(u.stoot, km), grens: T.weer.max(km(max)), niveau: wind(u.stoot) },
+    { naam: T.weer.wind(hoogte), waarde: of(op, km), grens: T.weer.max(km(max)), niveau: wind(op) },
+    { naam: T.weer.regen, waarde: of(u.regen, (v) => `${v.toLocaleString("nl-NL")} mm`) + (Number.isFinite(u.kans) ? T.weer.kans(u.kans) : ""), grens: T.weer.droog,
       niveau: u.regen > 0 ? 2 : !Number.isFinite(u.regen) || !(u.kans < 30) ? 1 : 0 },
-    { naam: "Temperatuur", waarde: of(u.temp, (v) => `${Math.round(v)} °C`), grens: `${drone.tmin} tot ${drone.tmax} °C`,
+    { naam: T.weer.temperatuur, waarde: of(u.temp, (v) => `${Math.round(v)} °C`), grens: T.weer.graden(drone.tmin, drone.tmax),
       niveau: !Number.isFinite(u.temp) ? 1 : u.temp < drone.tmin || u.temp > drone.tmax ? 2 : u.temp < drone.tmin + 5 || u.temp > drone.tmax - 5 ? 1 : 0 },
-    { naam: "Zicht", waarde: of(u.zicht, (v) => (v >= 20000 ? "20+ km" : `${(v / 1000).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} km`)), grens: "vanaf 5 km",
+    { naam: T.weer.zicht, waarde: of(u.zicht, (v) => (v >= 20000 ? "20+ km" : `${(v / 1000).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} km`)), grens: T.weer.zichtGrens,
       niveau: u.zicht < 1500 ? 2 : !(u.zicht >= 5000) ? 1 : 0 },
-    { naam: "Zonnestorm (Kp)", waarde: of(u.kp, (v) => v.toLocaleString("nl-NL", { maximumFractionDigits: 1 })), grens: "Kp onder 5", niveau: u.kp < 5 ? 0 : 1 },
+    { naam: T.weer.zonnestorm, waarde: of(u.kp, (v) => v.toLocaleString("nl-NL", { maximumFractionDigits: 1 })), grens: T.weer.kpGrens, niveau: u.kp < 5 ? 0 : 1 },
     daglicht(u.t, nu),
   ];
 }
@@ -112,13 +114,13 @@ function weer(u, drone, hoogte, nu) {
 // Mag je vliegen in het uur vanaf t (seconden)? Buiten de daglichtperiode niet, met geen enkele drone of lamp: zie daglicht.js.
 // Valt de grens in dit uur, dan is het 1 met de tijd erbij. Van het lopende uur telt alleen wat er vanaf nu nog van over is.
 function daglicht(t, nu = Date.now()) {
-  if (!Number.isFinite(t)) return { naam: "Daglicht", waarde: "onbekend", grens: "", niveau: 1, uitleg: "De daglichtperiode is onbekend." };
+  if (!Number.isFinite(t)) return { licht: true, naam: T.licht.naam, waarde: T.onbekend, grens: "", niveau: 1, uitleg: T.licht.periodeOnbekend };
   const { van, tot } = periode(new Date(t * 1000)), eind = t * 1000 + 3600000, begin = nu < eind ? Math.max(t * 1000, nu) : t * 1000;
   const buiten = begin >= tot || eind <= van, p = begin >= tot ? periode(new Date(tot + 86400000)) : { van, tot };
   const dag = new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" }).format(p.van);
-  return { uitleg: `${buiten ? "Te donker. Vliegen mag weer" : "Vliegen mag"} ${dag} van ${klok(p.van)} tot ${klok(p.tot)} uur.`,
-    naam: "Daglicht", grens: `${klok(van)} tot ${klok(tot)} uur`, niveau: buiten ? 2 : begin < van || eind > tot ? 1 : 0,
-    waarde: begin >= tot ? "te laat" : eind <= van ? "te vroeg" : begin < van ? `mag vanaf ${klok(van)}` : eind > tot ? `land voor ${klok(tot)}` : "licht" };
+  return { licht: true, uitleg: (buiten ? T.licht.magWeer : T.licht.mag)(dag, klok(p.van), klok(p.tot)),
+    naam: T.licht.naam, grens: T.licht.periode(klok(van), klok(tot)), niveau: buiten ? 2 : begin < van || eind > tot ? 1 : 0,
+    waarde: begin >= tot ? T.licht.teLaat : eind <= van ? T.licht.teVroeg : begin < van ? T.licht.vanaf(klok(van)) : eind > tot ? T.licht.landVoor(klok(tot)) : T.licht.goed };
 }
 const ergste = (lijst) => lijst.reduce((m, r) => Math.max(m, r.niveau), 0);
 export { raakt, afstandTot, soort, naam, zone, weer, daglicht, windOp, ergste };

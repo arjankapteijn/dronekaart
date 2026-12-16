@@ -80,6 +80,7 @@ Je hebt Node.js 24 nodig. De app heeft geen bouwstap.
 | Bestand | Inhoud |
 |---|---|
 | `public/app.js` | Scherm en kaart |
+| `public/teksten.js` | Teksten van de app |
 | `public/regels.js` | Regels voor zones en weer |
 | `public/infrastructuur.js` | Afstanden tot wegen, spoor en hoogspanning |
 | `public/daglicht.js` | Begin en einde van het daglicht |
@@ -97,6 +98,8 @@ GitHub test de echte bronnen elke maandag. Een fout daarin houdt een nieuwe vers
 ### Vaste woorden
 
 De app gebruikt de woorden van [Veilig drone vliegen](https://www.veiligdronevliegen.nl/) en van de wet. Gebruik voor één begrip steeds hetzelfde woord. Schrijf korte zinnen met één opdracht per zin.
+
+De teksten staan in `public/teksten.js`. De vaste tekst van de pagina staat in `public/index.html`. Een test zoekt in de app naar de woorden onder 'Niet'.
 
 | Gebruik | Niet |
 |---|---|
