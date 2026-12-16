@@ -11,18 +11,28 @@ const HIER = import.meta.dirname, OUD = "window.ZONES={\"zones\":[]};\n", OUD_NA
 const voorbeeld = (naam) => readFile(join(HIER, "voorbeeld", naam), "utf8");
 const gebied = { type: "Polygon", coordinates: [[[5, 52], [5.1, 52], [5.1, 52.1], [5, 52.1], [5, 52]]] };
 
-// Een geldige bron; elke test past daar één ding aan.
+const NIEUW = "veiligdronevliegen.nl", S3 = "https://s3.eu-west-1.amazonaws.com/np-site/zones.json", OVER_EEN_JAAR = new Date(Date.now() + 365 * 864e5).toISOString();
+// Een geldige bron; elke test past daar één ding aan. De tweede site ligt eruit: zo is elke controle op één bestand zichtbaar.
 async function geldigeBron() {
   const zones = JSON.parse(await voorbeeld("zones.json"));
+  zones.metadata.validTo = OVER_EEN_JAAR;
   // Het script weigert een verdacht klein bestand en een bestand zonder deze luchthavens.
   const kopie = (coordinates) => { const z = structuredClone(zones.features[0]); if (coordinates) z.geometry.coordinates = coordinates; return z; };
   zones.features.push(...[[4.7612, 52.3095], [4.44, 51.957], [6.58, 53.125]].map(kopie), ...Array.from({ length: 500 }, () => kopie()));
   return {
     "luchtvaartindetoekomst.nl": { body: await voorbeeld("pagina.html") },
     "fileid=20": { body: zones },
+    [NIEUW]: { status: 404, body: "" },
     "natura2000": { body: { features: [{ properties: { naam_n2k: "Voorbeeldgebied" }, geometry: gebied }] } },
     "landgebied": { body: { features: [{ geometry: { type: "MultiPolygon", coordinates: [gebied.coordinates] } }] } },
   };
+}
+
+// Beide sites werken en de tweede heeft een bestand van een dag later.
+async function tweeBronnen() {
+  const bron = await geldigeBron(), later = structuredClone(zones(bron));
+  later.metadata.issued = "2026-11-19T08:13:03Z";
+  return { ...bron, [NIEUW]: { body: `<a href="${S3}" title="Original URL:https://www.nieuwsienw.nl/api/documents/downloadfile?fileid=5"><i></i>JSON-bestand</a>` }, "amazonaws.com/": { body: later } };
 }
 
 async function haalOp(t, bron, { vorig = OUD, vorigeNatuur = OUD_NATUUR, opties = [] } = {}) {
@@ -52,7 +62,7 @@ test("ontleedt cirkels, vlakken met gaten, voeten, taal en tijden", async (t) =>
   assert.equal(vlak.vlak.length, 2, "het gat in de zone blijft bestaan");
   assert.deepEqual(vlak.vlak[0][0], [5.12346, 52]);
   assert.equal(vlak.tijden, true);
-  assert.equal(ZONES.meta.geldigTot, "2027-12-31T23:59:59Z");
+  assert.equal(ZONES.meta.geldigTot, OVER_EEN_JAAR);
   assert.equal(NATUUR.natura[0].naam, "Voorbeeldgebied");
   assert.equal(NATUUR.grens.length, 1);
   assert.deepEqual(r.bestanden.sort(), ["natuur.js", "zones.js"], "geen tijdelijke bestanden over");
@@ -64,7 +74,7 @@ const WEIGER = [
   ["de JSON-link ontbreekt", (b) => { pagina(b).body = pagina(b).body.replace(/<p>.*JSON.*<\/p>/, ""); }, /link/i],
   ["de link wijst naar een andere host", (b) => { pagina(b).body = pagina(b).body.replaceAll("www.nieuwsienw.nl", "nieuwsienw.nl.example.com"); }, /host/i],
   ["de host lijkt alleen op de echte", (b) => { pagina(b).body = pagina(b).body.replaceAll("www.nieuwsienw.nl", "nepnieuwsienw.nl"); }, /host/i],
-  ["de link gebruikt geen https", (b) => { pagina(b).body = pagina(b).body.replaceAll("https://www.nieuwsienw.nl", "http://www.nieuwsienw.nl"); }, /https/i],
+  ["de link gebruikt geen https", (b) => { pagina(b).body = pagina(b).body.replaceAll("https://www.nieuwsienw.nl", "http://www.nieuwsienw.nl"); }, /geen https: http:/i],
   ["de download verwijst door naar een andere host", (b) => { b["elders.example"] = { body: zones(b) }; b["fileid=20"] = { naar: "https://elders.example/zones" }; }, /doorverwijzing/i],
   ["de pagina is veel te groot", (b) => { pagina(b).body += " ".repeat(2e6); }, /te groot/i],
   ["er zijn te weinig zones", (b) => { zones(b).features.length = 500; }, /weinig zones/i],
@@ -73,6 +83,8 @@ const WEIGER = [
   ["de uitgiftedatum ontbreekt", (b) => { delete zones(b).metadata.issued; }, /datum/i],
   ["de ingangsdatum ontbreekt", (b) => { delete zones(b).metadata.validFrom; }, /datum/i],
   ["het bestand geldt nog niet", (b) => { zones(b).metadata.validFrom = new Date(Date.now() + 864e5).toISOString(); }, /geldt pas vanaf/i],
+  ["het bestand is verlopen", (b) => { zones(b).metadata.validTo = new Date(Date.now() - 864e5).toISOString(); }, /gold tot/i],
+  ["de uitgiftedatum ligt in de toekomst", (b) => { zones(b).metadata.issued = new Date(Date.now() + 864e5).toISOString(); }, /toekomst/i],
   ["lengte- en breedtegraad zijn omgewisseld", (b) => { for (const { geometry: g } of zones(b).features) if (g.type === "Point") g.coordinates.reverse(); }, /buiten Nederland/i],
   ["een punt van een vlak ligt buiten Nederland", (b) => { zones(b).features[1].geometry.coordinates[0][1] = [52, 5.2]; }, /buiten Nederland/i],
   ["een vlak heeft geen rand", (b) => { zones(b).features[1].geometry.coordinates = [[]]; }, /rand/i],
@@ -96,6 +108,53 @@ for (const [naam, verander, melding] of WEIGER)
     assert.equal(r.natuurjs, OUD_NATUUR);
     assert.deepEqual(r.bestanden.sort(), ["natuur.js", "zones.js"]);
   });
+
+const OUDSTE = "2026-11-18T11:12:17Z", LAATSTE = "2026-11-19T08:13:03Z", laatste = (b) => b["amazonaws.com/"].body;
+// [wat er gebeurt, hoe de bronnen veranderen, welk bestand telt, van welke site, melding over de andere]
+const KIES = [
+  ["beide sites werken: het laatst uitgegeven bestand telt", () => {}, LAATSTE, NIEUW],
+  ["ook als de andere site het nieuwste heeft", (b) => { laatste(b).metadata.issued = "2026-11-17T08:00:00Z"; }, OUDSTE, "luchtvaartindetoekomst.nl"],
+  ["de datum telt, niet de tekst van de datum", (b) => { laatste(b).metadata.issued = "2026-11-18T12:00:00+02:00"; }, OUDSTE, "luchtvaartindetoekomst.nl"],
+  ["de eerste site valt uit", (b) => { b[NIEUW].status = 503; }, OUDSTE, "luchtvaartindetoekomst.nl", /overgeslagen.*503/],
+  ["de tweede site valt uit", (b) => { pagina(b).status = 503; }, LAATSTE, NIEUW, /overgeslagen.*503/],
+  ["het nieuwste bestand geldt nog niet", (b) => { laatste(b).metadata.validFrom = OVER_EEN_JAAR; }, OUDSTE, "luchtvaartindetoekomst.nl", /geldt pas vanaf/],
+  ["het nieuwste bestand klopt niet", (b) => { laatste(b).features.length = 10; }, OUDSTE, "luchtvaartindetoekomst.nl", /weinig zones/],
+  ["het nieuwste bestand is geen JSON", (b) => { b["amazonaws.com/"].body = "<html>"; }, OUDSTE, "luchtvaartindetoekomst.nl", /overgeslagen/],
+  // Op deze server kan iedereen bestanden zetten: alleen de exacte host en map tellen.
+  ...[["een andere map", S3.replace("np-site", "np-site-nep")], ["een omweg naar een andere map", S3.replace("np-site/", "np-site/../nep/")], ["een andere regio", S3.replace("eu-west-1", "us-east-1")],
+    ["een subdomein", S3.replace("//s3", "//nep.s3")], ["een andere poort", S3.replace(".com/", ".com:8443/")], ["geen https", S3.replace("https", "http")], ["een host die er alleen op lijkt", S3.replace(".com/", ".com.example/")]]
+    .map(([wat, link]) => [`de link naar Amazon gebruikt ${wat}`, (b) => { b[NIEUW].body = b[NIEUW].body.replace(S3, link); b["zones.json"] = b["amazonaws.com/"]; }, OUDSTE, "luchtvaartindetoekomst.nl", /Onverwachte downloadhost/]),
+];
+for (const [naam, verander, uitgegeven, site, melding] of KIES)
+  test(`kiest tussen de bronnen: ${naam}`, async (t) => {
+    const bron = await tweeBronnen();
+    verander(bron);
+    const r = await haalOp(t, bron);
+    assert.equal(r.status, 0, r.stderr);
+    const { meta } = (await r.lees("zones.js")).ZONES;
+    assert.equal(Date.parse(meta.uitgegeven), Date.parse(uitgegeven));
+    assert.ok(new URL(meta.bron).hostname.endsWith(site), meta.bron);
+    if (melding) assert.match(r.stderr, melding); else assert.equal(r.stderr, "");
+  });
+
+test("beide sites vallen uit: de vorige zones blijven staan", async (t) => {
+  const bron = await tweeBronnen();
+  pagina(bron).status = bron[NIEUW].status = 503;
+  const r = await haalOp(t, bron);
+  assert.notEqual(r.status, 0);
+  for (const site of [NIEUW, "luchtvaartindetoekomst.nl"]) assert.ok(r.stderr.includes(site), "noemt " + site);
+  assert.deepEqual([r.zonesjs, r.natuurjs], [OUD, OUD_NATUUR]);
+});
+
+test("zet geen ouder bestand terug als de site met het nieuwste uitvalt", async (t) => {
+  const bron = await tweeBronnen(), vorig = (uitgegeven) => ({ vorig: `window.ZONES=${JSON.stringify({ meta: { uitgegeven }, zones: [] })};\n` });
+  bron[NIEUW].status = 503;
+  const ouder = await haalOp(t, bron, vorig(LAATSTE));
+  assert.notEqual(ouder.status, 0);
+  assert.match(ouder.stderr, /ouder dan de vorige versie/);
+  assert.equal(ouder.zonesjs, vorig(LAATSTE).vorig);
+  assert.equal((await haalOp(t, bron, vorig(OUDSTE))).status, 0, "hetzelfde bestand opnieuw ophalen mag");
+});
 
 test("weigert veel minder zones of natuurgebieden dan de vorige keer, tenzij je dat zelf toestaat", async (t) => {
   const leeg = (n) => Array.from({ length: n }, () => ({})), bron = await geldigeBron(), nu = zones(bron).features.length;
