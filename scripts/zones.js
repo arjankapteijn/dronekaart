@@ -151,16 +151,25 @@ if (Date.parse(metadata.issued) < Date.parse(vorigeZones.meta?.uitgegeven))
   );
 
 // 2. Natura 2000 en landsgrens, vereenvoudigd (circa 20 m) om de pagina licht te houden.
-const n2k = await haalJson(NATURA, 60);
-const natura = n2k.features.map((f) => ({ naam: f.properties.naam_n2k, vlakken: veelhoeken(f.geometry, 20) }));
-const land = await haalJson(GRENS, 20);
-const grens = land.features.flatMap((f) => veelhoeken(f.geometry, 20));
-if (!natura.length || !grens.length) throw new Error("Natuurgebieden of landsgrens ontbreken.");
-for (const { naam, vlakken } of [...natura, { naam: "landsgrens", vlakken: grens }])
-  for (const punt of vlakken.flat(2)) controleerPunt(punt, naam);
-const eerder = await vorige("natuur.json");
-controleerAantal("natuurgebieden", natura.length, eerder.natura?.length);
-controleerAantal("grensvlakken", grens.length, eerder.grens?.length);
+async function leesNatuur(vorig) {
+  const n2k = await haalJson(NATURA, 60);
+  const natura = n2k.features.map((f) => ({ naam: f.properties.naam_n2k, vlakken: veelhoeken(f.geometry, 20) }));
+  const land = await haalJson(GRENS, 20);
+  const grens = land.features.flatMap((f) => veelhoeken(f.geometry, 20));
+  if (!natura.length || !grens.length) throw new Error("Natuurgebieden of landsgrens ontbreken.");
+  for (const { naam, vlakken } of [...natura, { naam: "landsgrens", vlakken: grens }])
+    for (const punt of vlakken.flat(2)) controleerPunt(punt, naam);
+  controleerAantal("natuurgebieden", natura.length, vorig.natura?.length);
+  controleerAantal("grensvlakken", grens.length, vorig.grens?.length);
+  return { natura, grens };
+}
+// Deze gebieden veranderen bijna nooit. Lukt het ophalen niet, dan houdt dat nieuwe zones niet tegen.
+const vorigeNatuur = await vorige("natuur.json");
+const { natura, grens } = await leesNatuur(vorigeNatuur).catch((fout) => {
+  if (!vorigeNatuur.natura?.length || !vorigeNatuur.grens?.length) throw fout;
+  console.warn("Bron overgeslagen: Natura 2000 en landsgrens: " + fout.message);
+  return vorigeNatuur;
+});
 
 const meta = {
   opgehaald: new Date().toISOString(),

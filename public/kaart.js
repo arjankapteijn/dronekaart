@@ -28,7 +28,10 @@ export function maakKaart({ natura, bijTik }) {
   kaart.attributionControl.setPrefix(false);
   L.control.zoom({ position: "bottomright", zoomInTitle: T.kaart.in, zoomOutTitle: T.kaart.uit }).addTo(kaart);
   const kadaster = 'Kaart &copy; <a href="https://www.kadaster.nl">Kadaster</a>';
-  L.tileLayer(TEGELS, { maxZoom: 19, attribution: kadaster }).addTo(kaart);
+  const achtergrond = L.tileLayer(TEGELS, { maxZoom: 19, attribution: kadaster });
+  achtergrond.on("tileerror", () => ($("kaartfout").hidden = false));
+  achtergrond.on("tileload", () => ($("kaartfout").hidden = true));
+  achtergrond.addTo(kaart);
 
   // Alle zones delen één laag en zijn zelf dekkend: waar ze overlappen wint het zwaarste niveau.
   // Pas de laag is doorzichtig (zie style.css).

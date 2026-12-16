@@ -443,6 +443,17 @@ test("weigert veel minder zones of natuurgebieden dan de vorige keer, tenzij je 
   assert.equal((await haalOp(t, bron, { ...natuur, opties: ["--minder-mag"] })).status, 0);
 });
 
+test("een storing bij de natuurgebieden houdt nieuwe zones niet tegen", async (t) => {
+  const vorigeNatuur = JSON.stringify({ natura: [{ naam: "Vorige", vlakken: [] }], grens: [[[]]] });
+  for (const kapot of [{ status: 503, body: "" }, { body: "<html>storing</html>" }, { body: { features: [] } }]) {
+    const r = await haalOp(t, { ...(await geldigeBron()), natura2000: kapot }, { vorigeNatuur });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /Bron overgeslagen: Natura 2000/);
+    assert.ok((await r.lees("zones.json")).zones.length > 500, "de nieuwe zones zijn bewaard");
+    assert.deepEqual(await r.lees("natuur.json"), JSON.parse(vorigeNatuur));
+  }
+});
+
 test("vergelijkt met de zones uit het image als er nog geen vorige versie is", async (t) => {
   const r = await haalOp(t, await geldigeBron(), { vorig: "kapot" });
   assert.match(r.stderr, /minder zones/i);
