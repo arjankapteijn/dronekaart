@@ -24,8 +24,9 @@
     <form id="zoek" autocomplete="off" role="search">
       <div class="rij"><input id="plaats" type="search" aria-label="Plaatsnaam" aria-describedby="zoekhulp" placeholder="Zoek een plaats" maxlength="60" enterkeyhint="search"><button>Zoek</button></div>
       <p id="zoekhulp">Geen adres of persoonsgegevens invullen.</p>
-      <ul id="treffers" aria-live="polite"></ul>
     </form>
+    <ul id="treffers" aria-live="polite"></ul>
+    <button type="button" id="hier"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /><circle cx="12" cy="12" r="6"/></svg><span>Mijn locatie</span></button>
     <div id="kaart" aria-label="Kaart met dronezones"></div>
     <details id="legenda">
       <summary>Legenda</summary>
@@ -35,12 +36,11 @@
         <li><label><i class="k groen"></i>Natura 2000<input type="checkbox" id="natuuraan" checked></label></li>
       </ul>
     </details>
-    <button type="button" id="hier"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /><circle cx="12" cy="12" r="6"/></svg>Mijn locatie</button>
     <p id="melding" role="status" hidden></p>
   </div>
   <section id="paneel" aria-label="Oordeel en instellingen">
     <h1>Mag ik hier vliegen?</h1>
-    <div id="oordeel" aria-live="polite"><p>Kies een plek: tik op de kaart, zoek een plaats of gebruik je locatie.</p></div>
+    <div id="oordeel" aria-live="polite"><p>Kies een plek: tik op 'Mijn locatie', zoek een plaats of tik op de kaart.</p></div>
 
     <details id="instelvak">
       <summary><span><b id="samenvatting"></b><small id="subregel"></small></span><span class="knop"></span></summary>
