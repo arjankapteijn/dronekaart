@@ -104,6 +104,50 @@ for (const width of [320, 390])
     expect(await breedte()).toBeLessThanOrEqual(width);
   });
 
+for (const width of [320, 390, 834, 1440]) test(`'Mijn locatie' staat naast het zoekveld en niets overlapt op ${width} px`, async ({ page, context }) => {
+  await page.setViewportSize({ width, height: 700 });
+  await page.goto("/");
+  const hier = page.getByRole("button", { name: "Mijn locatie" }), treffers = page.locator("#treffers"), melding = page.locator("#melding");
+  const vak = (wat) => wat.boundingBox();
+  // Alles wat los op de kaart ligt; onzichtbare onderdelen tellen niet mee.
+  const overlap = () => page.evaluate(() => {
+    const v = ["#plaats", "#zoek button", "#hier", "#treffers", "#melding", "#legenda", ".leaflet-control-zoom"].map((q) => [q, document.querySelector(q)])
+      .filter(([, e]) => e.offsetHeight && getComputedStyle(e).visibility !== "hidden").map(([q, e]) => [q, e.getBoundingClientRect()]);
+    return v.flatMap(([p, a], i) => v.slice(i + 1).filter(([, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(([q]) => `${p} over ${q}`));
+  });
+  const knop = await vak(hier), veld = await vak(page.locator("#zoek"));
+  expect(knop.x).toBeGreaterThanOrEqual(veld.x + veld.width);
+  expect(knop.x - veld.x - veld.width).toBeLessThanOrEqual(16);
+  expect(Math.abs(knop.y - veld.y)).toBeLessThanOrEqual(1);
+  expect(Math.min(knop.width, knop.height)).toBeGreaterThanOrEqual(44);
+  expect(knop.x + knop.width).toBeLessThanOrEqual(width);
+  await expect(page.getByText("Geen adres of persoonsgegevens invullen.")).toBeVisible();
+  for (const open of [false, true]) {
+    await page.locator("#legenda").evaluate((e, o) => { e.open = o; }, open);
+    expect(await overlap()).toEqual([]);
+  }
+  await zoek(page, "Schiphol");
+  await expect(treffers.getByRole("button")).toBeVisible();
+  expect(await overlap()).toEqual([]);
+  expect((await vak(hier)).height).toBeCloseTo(knop.height, 0);
+  // Geen toestemming: de treffers maken plaats voor de melding.
+  await context.clearPermissions();
+  await hier.click();
+  await expect(melding).toContainText(/geen toestemming|niet te bepalen/);
+  await expect(treffers).toBeEmpty();
+  await expect(hier).toBeEnabled();
+  expect(await overlap()).toEqual([]);
+});
+
+test("onnauwkeurige locatie: melding blijft staan tot je een plek aantikt", async ({ page, context }) => {
+  await page.goto("/");
+  await staOp(context, PLEK.domplein, 800);
+  await page.getByRole("button", { name: "Mijn locatie" }).click();
+  await expect(page.locator("#melding")).toContainText("onnauwkeurig: tot ongeveer 800 m");
+  await page.locator("#kaart").click();
+  await expect(page.locator("#melding")).toBeHidden();
+});
+
 test.describe("service worker", () => {
   test.use({ serviceWorkers: "allow" });
   const geinstalleerd = (page) => page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");

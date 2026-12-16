@@ -200,7 +200,7 @@
   // --- Zoeken op plaatsnaam ---
   $("zoek").onsubmit = async (e) => {
     e.preventDefault();
-    const q = $("plaats").value.trim(), lijst = $("treffers"); lijst.replaceChildren();
+    const q = $("plaats").value.trim(), lijst = $("treffers"); lijst.replaceChildren(); meld("");
     if (!q) return;
     if (/\d/.test(q)) return lijst.append(el("li", "", "Gebruik alleen een plaatsnaam, zonder huisnummer of postcode."));
     try {
@@ -215,10 +215,13 @@
   function bepaalLocatie() {
     if (!isSecureContext) return meld("Je locatie werkt alleen via een beveiligde verbinding (https). Tik de plek aan op de kaart.");
     if (!navigator.geolocation) return meld("Deze browser kan je locatie niet bepalen. Tik de plek aan op de kaart.");
-    $("hier").disabled = true; meld("Locatie bepalen...");
+    $("hier").disabled = true; $("treffers").replaceChildren(); meld("Locatie bepalen...");
     const klaar = () => { $("hier").disabled = false; };
     navigator.geolocation.getCurrentPosition(
-      ({ coords: c }) => { klaar(); meld(`Locatie gevonden, nauwkeurig tot ongeveer ${Math.round(c.accuracy)} m.`, true); kies(c.latitude, c.longitude, c.accuracy > 2000 ? 11 : 14, c.accuracy); },
+      ({ coords: c }) => { klaar(); const m = Math.round(c.accuracy);
+        // Een onnauwkeurige locatie blijft gemeld tot je zelf een plek kiest.
+        if (m > 100) meld(`Je locatie is onnauwkeurig: tot ongeveer ${m} m. Tik je plek aan op de kaart voor een beter antwoord.`); else meld(`Locatie gevonden, nauwkeurig tot ongeveer ${m} m.`, true);
+        kies(c.latitude, c.longitude, c.accuracy > 2000 ? 11 : 14, c.accuracy); },
       (f) => { klaar(); meld(f.code === 1 ? "Je hebt geen toestemming gegeven voor je locatie. Zet dit aan in de browserinstellingen of tik de plek aan op de kaart." : "Je locatie is nu niet te bepalen. Probeer het buiten opnieuw of tik de plek aan op de kaart."); },
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   }
