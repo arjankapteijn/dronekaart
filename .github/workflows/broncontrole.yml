@@ -1,0 +1,21 @@
+name: Broncontrole
+# Meldt als een officiële bron van vorm of link verandert. Staat los van CI en publiceren:
+# een storing bij een bron houdt dus nooit een nieuwe versie tegen. GitHub mailt als deze controle faalt.
+on:
+  schedule:
+    - cron: '17 5 * * 1' # maandagochtend
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bronnen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      # Eén herkansing na vijf minuten, zodat een korte storing geen melding geeft.
+      - run: npm run test:bron || { sleep 300; npm run test:bron; }

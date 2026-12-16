@@ -118,6 +118,7 @@
     const rijen = uren ? R.weer(uren[uur], k.drone, k.hoogte) : null;
     const licht = R.daglicht(uren ? uren[uur].t : Math.floor(Date.now() / 36e5) * 3600);
     const nz = R.ergste(items), nw = rijen ? R.ergste(rijen.filter((r) => r.naam !== "Daglicht")) : 1, n = Math.max(nz, nw, licht.niveau);
+    vak.dataset.niveau = n; // vast punt voor de browsertests, los van tekst en opmaak
 
     const kop = el("div", `kop n${n}`), titel = el("strong"), dl = el("dl");
     titel.append(icoon(n, ""), ["Geen belemmering gevonden", "Let op: eerst controleren", "Niet vliegen"][n]);

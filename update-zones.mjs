@@ -60,6 +60,8 @@ if (!link) throw new Error("Geen JSON-link gevonden; controleer de pagina van he
 if (!/(^|\.)nieuwsienw\.nl$/.test(new URL(link).hostname)) throw new Error("Onverwachte downloadhost: " + link);
 const bron = await (await haal(link)).json();
 if (!(bron.features?.length > 500)) throw new Error("Onverwacht weinig zones; bestand niet overgenomen.");
+// Zonder deze datums start de app niet en kan die niet waarschuwen voor verouderde zones.
+if (![bron.metadata?.issued, bron.metadata?.validTo].every(Date.parse)) throw new Error("Uitgifte- of einddatum ontbreekt in het zonebestand.");
 
 const zones = bron.features.map(({ properties: p, geometry: g }) => {
   const l = g.layer, m = l.uom === "ft" ? 0.3048 : 1;

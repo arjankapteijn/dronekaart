@@ -5,5 +5,8 @@ node_modules
 .DS_Store
 *.md
 test.mjs
+test
+playwright.config.mjs
+package-lock.json
 compose.yaml
 homelab
