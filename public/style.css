@@ -67,7 +67,7 @@ summary{padding:10px 0;font-size:1rem;font-weight:600}
 .zones{padding:0;list-style:none}.zones li{display:flex;gap:8px;padding:12px 0;border-top:1px solid var(--lijn)}.zones b{display:block}
 #uren{position:relative;display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:4px 16px 12px;scroll-padding:16px}
 #uren button{flex:none;display:grid;justify-items:center;width:3rem;padding:4px 0;border:2px solid transparent;background:var(--z)}#uren button.nacht{background:var(--zacht)}#uren button[aria-pressed=true]{border-color:var(--inkt)}#uren .dag{align-self:center;color:var(--stil)}
-table{width:100%;border-collapse:collapse}td,th{padding:8px 0;border-top:1px solid var(--lijn);text-align:left;font-weight:400}th small{display:block}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 0;border-top:1px solid var(--lijn);text-align:left;font-weight:400}th{overflow-wrap:anywhere}th small{display:block;font-size:.875em}
 td{padding-left:8px;text-align:right}td:last-child{width:1.75rem}td .i{display:block}.op td{font-weight:600}
 #details p{margin-top:8px}
 footer{margin-top:24px;padding-top:12px;border-top:1px solid var(--lijn)}footer summary{color:var(--actie)}
