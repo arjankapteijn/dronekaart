@@ -19,6 +19,10 @@ Webapp die laat zien of je op een plek in Nederland met je drone mag vliegen (op
 **Regels**
 - **Open categorie**: [Government.nl, Where can I fly a drone?](https://www.government.nl/faq/aviation/where-can-i-fly-a-drone) (Engelstalige pagina van de Rijksoverheid)
 - **Drones onder 250 gram**: [Rijksoverheid](https://www.rijksoverheid.nl/vraag-en-antwoord/drone/vliegen-drone-lichter-250-gram)
+- **Daglichtperiode, definitie**: [Besluit luchtverkeer 2014, artikel 1](https://wetten.overheid.nl/jci1.3:c:BWBR0035899&artikel=1), versie geldend vanaf 1 juli 2024, voor de begin- en eindtijd in `public/daglicht.js`
+- **Verbod buiten de daglichtperiode**: [Besluit luchtverkeer 2014, artikel 18, eerste lid](https://wetten.overheid.nl/jci1.3:c:BWBR0035899&artikel=18), versie geldend vanaf 1 juli 2024, voor het oordeel 'niet vliegen' in het donker
+- **Daglichtregel voor drones**: [uitleg van de ILT](https://english.ilent.nl/topics/aviation/drones-and-model-aircraft/drones-eu-residents), CC0 1.0, gelezen in december 2026, voor de toepassing van artikel 18 op de open categorie
+- **Stand van de zon**: [NOAA Solar Calculator](https://gml.noaa.gov/grad/solcalc/calcdetails.html), publiek domein, formules voor zonsopgang en zonsondergang in `public/daglicht.js`
 
 **Software**
 - **Kaartbibliotheek**: [Leaflet 1.9.4](https://leafletjs.com/), [BSD 2-Clause](public/vendor/leaflet/LICENSE)

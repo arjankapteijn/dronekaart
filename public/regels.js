@@ -73,7 +73,7 @@
     return p.at(-1)[1];
   }
 
-  function weer(u, drone, hoogte) {
+  function weer(u, drone, hoogte, nu) {
     const max = drone.wind * 3.6, km = (v) => `${Math.round(v)} km/u`;
     const wind = (v) => (!Number.isFinite(v) ? 1 : v >= max ? 2 : v >= max * 0.7 ? 1 : 0);
     const of = (v, f) => (Number.isFinite(v) ? f(v) : "onbekend");
@@ -88,9 +88,21 @@
       { naam: "Zicht", waarde: of(u.zicht, (v) => (v >= 20000 ? "20+ km" : `${(v / 1000).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} km`)), grens: "5 km of meer",
         niveau: u.zicht < 1500 ? 2 : !(u.zicht >= 5000) ? 1 : 0 },
       { naam: "Kp-index", waarde: of(u.kp, (v) => v.toLocaleString("nl-NL", { maximumFractionDigits: 1 })), grens: "onder 5", niveau: u.kp < 5 ? 0 : 1 },
-      { naam: "Daglicht", waarde: u.dag ? "licht" : "donker", grens: u.dag ? "" : "groen knipperlicht nodig", niveau: u.dag ? 0 : 1 },
+      daglicht(u.t, nu),
     ];
   }
+
+  // Mag je vliegen in het uur vanaf t (seconden)? Buiten de daglichtperiode niet, met geen enkele drone of lamp: zie daglicht.js.
+  // Valt de grens in dit uur, dan is het 1 met de tijd erbij. Van het lopende uur telt alleen wat er vanaf nu nog van over is.
+  function daglicht(t, nu = Date.now()) {
+    if (!Number.isFinite(t)) return { naam: "Daglicht", waarde: "onbekend", grens: "", niveau: 1, uitleg: "De daglichtperiode is onbekend." };
+    const { van, tot } = DAGLICHT.periode(new Date(t * 1000)), eind = t * 1000 + 3600000, begin = nu < eind ? Math.max(t * 1000, nu) : t * 1000;
+    const buiten = begin >= tot || eind <= van, p = begin >= tot ? DAGLICHT.periode(new Date(tot + 86400000)) : { van, tot };
+    const dag = new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" }).format(p.van);
+    return { uitleg: `${buiten ? "Dit uur valt buiten de daglichtperiode. De volgende is" : "Vliegen mag alleen bij daglicht:"} ${dag} van ${DAGLICHT.klok(p.van)} tot ${DAGLICHT.klok(p.tot)} uur.`,
+      naam: "Daglicht", grens: `${DAGLICHT.klok(van)} tot ${DAGLICHT.klok(tot)} uur`, niveau: buiten ? 2 : begin < van || eind > tot ? 1 : 0,
+      waarde: begin >= tot ? "te laat" : eind <= van ? "te vroeg" : begin < van ? `mag vanaf ${DAGLICHT.klok(van)}` : eind > tot ? `land voor ${DAGLICHT.klok(tot)}` : "licht" };
+  }
   const ergste = (lijst) => lijst.reduce((m, r) => Math.max(m, r.niveau), 0);
-  globalThis.REGELS = { raakt, afstandTot, inVlak, soort, zone, weer, windOp, ergste };
+  globalThis.REGELS = { raakt, afstandTot, inVlak, soort, zone, weer, daglicht, windOp, ergste };
 })();
