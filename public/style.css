@@ -54,7 +54,8 @@ button:hover{background:var(--zacht)}
 
 /* Paneel */
 #paneel{position:relative;z-index:1;margin-top:var(--kaarthoogte);min-height:calc(var(--scherm) - var(--kaarthoogte));padding:20px 16px calc(20px + env(safe-area-inset-bottom));background:var(--vlak);border-radius:18px 18px 0 0;box-shadow:0 -2px 16px #17211f26}
-.gekozen h1{font-size:.9375rem;letter-spacing:0;color:var(--stil);margin-top:-6px}
+/* Met een gekozen plek is het oordeel zelf de kop; de titel blijft alleen voor schermlezers. */
+.gekozen h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.gekozen .kop{margin-top:0}
 #oordeel>p{color:var(--stil)}
 
 /* Oordeel */
