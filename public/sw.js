@@ -1,40 +1,18 @@
-// Eerst het netwerk (verse zones), na 4 seconden of zonder bereik de laatst bewaarde versie.
-// Alleen eigen bestanden worden bewaard: geen weer, kaartbeelden of locaties.
-const CACHE = "dronekaart-v4";
-const BESTANDEN = [
-  "./",
-  "style.css",
-  "app.js",
-  "scherm.js",
-  "ophalen.js",
-  "instellingen.js",
-  "kaart.js",
-  "weer.js",
-  "plek.js",
-  "oordeel.js",
-  "zoekveld.js",
-  "locatie.js",
-  "teksten.js",
-  "daglicht.js",
-  "meetkunde.js",
-  "regels.js",
-  "infrastructuur.js",
-  "zoeken.js",
-  "drones.js",
-  "data/zones.json",
-  "data/natuur.json",
-  "data/infra.json",
-  "data/plaatsen.json",
-  "vendor/leaflet/leaflet.js",
-  "vendor/leaflet/leaflet.css",
-  "manifest.webmanifest",
-  "icons/icon-192.png",
-];
+// Bewaart de app in de browser, zodat die meteen opent en ook zonder internet werkt.
+// Alleen eigen bestanden: geen weer, kaartbeelden of locaties.
+/* global VERSIE, BESTANDEN -- uit versie.js, dat de server maakt */
+importScripts("versie.js");
+
+// Elke versie heeft een eigen opslag, dus oude en nieuwe bestanden lopen nooit door elkaar.
+const CACHE = `dronekaart-${VERSIE}`;
+const DAGELIJKS = /\/data\/(zones|natuur)\.json$/;
+const WACHT = 4000; // milliseconden
+
 self.addEventListener("install", (e) =>
   e.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll(BESTANDEN))
+      .then((c) => c.addAll(BESTANDEN.map((pad) => new Request(pad, { cache: "no-cache" }))))
       .then(() => self.skipWaiting()),
   ),
 );
@@ -46,23 +24,29 @@ self.addEventListener("activate", (e) =>
       .then(() => self.clients.claim()),
   ),
 );
-self.addEventListener("fetch", (e) => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin) return;
+
+const bewaard = async (verzoek) => (await caches.open(CACHE)).match(verzoek, { ignoreSearch: true });
+
+// De app zelf: meteen uit de opslag. Een nieuwe versie komt binnen via versie.js.
+const uitOpslag = async (verzoek) => (await bewaard(verzoek)) ?? fetch(verzoek);
+
+// Zones en natuur: eerst het netwerk, en na 4 seconden of zonder bereik de laatst bewaarde versie.
+async function versVanNet(e) {
   const net = fetch(e.request, { cache: "no-cache" }).then(async (r) => {
     if (r.ok) await (await caches.open(CACHE)).put(e.request, r.clone());
     return r;
   });
   e.waitUntil(net.catch(() => {}));
-  e.respondWith(
-    (async () => {
-      const oud = () => caches.match(e.request, { ignoreSearch: true });
-      try {
-        const r = await Promise.race([net, new Promise((ok) => setTimeout(ok, 4000))]);
-        return r?.ok ? r : ((await oud()) ?? r ?? (await net));
-      } catch {
-        return (await oud()) ?? Response.error();
-      }
-    })(),
-  );
+  try {
+    const r = await Promise.race([net, new Promise((ok) => setTimeout(ok, WACHT))]);
+    return r?.ok ? r : ((await bewaard(e.request)) ?? r ?? (await net));
+  } catch {
+    return (await bewaard(e.request)) ?? Response.error();
+  }
+}
+
+self.addEventListener("fetch", (e) => {
+  const { origin, pathname } = new URL(e.request.url);
+  if (e.request.method !== "GET" || origin !== location.origin) return;
+  e.respondWith(DAGELIJKS.test(pathname) ? versVanNet(e) : uitOpslag(e.request));
 });

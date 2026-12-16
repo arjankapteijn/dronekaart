@@ -102,6 +102,14 @@ Een wijziging op `main` start de tests. Slagen de tests, dan maakt GitHub een ni
 
 GitHub test de echte bronnen elke maandag. Een fout daarin houdt een nieuwe versie niet tegen.
 
+### Opslag in de browser
+
+De browser bewaart de app. De app opent daarom snel en werkt ook zonder internet. De zones komen eerst van de server. Geeft de server na 4 seconden geen antwoord? Dan gebruikt de app de bewaarde zones.
+
+De server maakt bij de start het bestand `versie.js`, met een kenmerk van alle bestanden. Verandert dat kenmerk, dan haalt de browser de nieuwe versie op. Heb je al een plek gekozen? Dan zie je de nieuwe versie als je de app opnieuw opent.
+
+Een nieuwe module in `public/`? Zet die ook bij `modulepreload` in `public/index.html`. Een test controleert dit.
+
 ### Vaste woorden
 
 De app gebruikt de woorden van [Veilig drone vliegen](https://www.veiligdronevliegen.nl/) en van de wet. Gebruik voor één begrip steeds hetzelfde woord. Schrijf korte zinnen met één opdracht per zin.

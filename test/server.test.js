@@ -6,7 +6,7 @@ import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gunzipSync } from "node:zlib";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 
 const WORTEL = join(import.meta.dirname, ".."),
   POORT = 8206;
@@ -64,10 +64,21 @@ test("de app", async (t) => {
   });
 
   await t.test("de serviceworker bewaart alles wat de app zonder internet nodig heeft", async () => {
-    const sw = String((await vraag("/sw.js")).inhoud),
+    const versie = String((await vraag("/versie.js")).inhoud),
       bestanden = await readdir(join(WORTEL, "public"), { recursive: true });
+    assert.match(versie, /VERSIE = "[0-9a-f]{12}"/);
+    assert.ok(versie.includes('"./"'), "de pagina zelf");
     for (const f of bestanden.filter((f) => /\.(js|json|css|webmanifest)$/.test(f) && f !== "sw.js"))
-      assert.ok(sw.includes(`"${f}"`), f);
+      assert.ok(versie.includes(`"./${f}"`), f);
+    for (const pad of JSON.parse(versie.match(/BESTANDEN = (.*);/)[1]))
+      assert.equal((await vraag(pad.slice(1))).status, 200, pad);
+  });
+
+  await t.test("de pagina haalt alle modules tegelijk op", async () => {
+    const pagina = String((await vraag("/")).inhoud),
+      modules = (await readdir(join(WORTEL, "public"))).filter((f) => /\.js$/.test(f) && !/^(app|sw)\.js$/.test(f)),
+      vooraf = [...pagina.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(vooraf.sort(), modules.sort());
   });
 
   await t.test("geeft niets buiten public/", async () => {
@@ -106,11 +117,19 @@ test("de app", async (t) => {
 
   await t.test("comprimeert als de browser dat kan, met dezelfde inhoud", async () => {
     const gewoon = await vraag("/data/zones.json"),
-      gz = await vraag("/data/zones.json", { headers: { "Accept-Encoding": "gzip, br" } });
+      gz = await vraag("/data/zones.json", { headers: { "Accept-Encoding": "gzip" } });
     assert.equal(gewoon.headers["content-encoding"], undefined);
     assert.equal(gz.headers["content-encoding"], "gzip");
     assert.deepEqual(gunzipSync(gz.inhoud), gewoon.inhoud);
     assert.deepEqual(gewoon.inhoud, await readFile(join(WORTEL, "public/data/zones.json")));
+    // Brotli is pas even na de start klaar.
+    let br;
+    await wachtTot(async () => {
+      br = await vraag("/data/zones.json", { headers: { "Accept-Encoding": "gzip, br" } });
+      return br.headers["content-encoding"] === "br";
+    });
+    assert.deepEqual(brotliDecompressSync(br.inhoud), gewoon.inhoud);
+    assert.ok(br.inhoud.length < gz.inhoud.length);
   });
 
   await t.test("stuurt een ongewijzigd bestand niet opnieuw", async () => {
@@ -158,8 +177,11 @@ test("een mislukte verversing laat de laatste goede zones staan, een latere pogi
   await wachtTot(async () => (await pogingen("kapot")) >= 2);
   assert.equal(await zones(), "uit het image");
 
+  const versie = async () => String((await vraag("/versie.js")).inhoud);
+  const eerst = await versie();
   await doe("vers", 0);
   await wachtTot(async () => (await zones()) === "vers");
+  assert.equal(await versie(), eerst, "nieuwe zones zijn geen nieuwe versie van de app");
 
   await doe("weer kapot", 1);
   await wachtTot(async () => (await pogingen("weer kapot")) >= 2);
