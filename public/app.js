@@ -101,9 +101,9 @@
   // --- Oordeel ---
   function toon() {
     if (!punt) return;
-    const k = keuze(), vak = $("details"), { lat, lon, marge } = punt;
+    const k = keuze(), vak = $("oordeel"), rest = $("details"), { lat, lon, marge } = punt;
     const schuif = $("uren")?.scrollLeft ?? 0;
-    vak.replaceChildren();
+    vak.replaceChildren(); rest.replaceChildren();
     const inNL = grens.some((v) => R.inVlak(lon, lat, v));
     const moment = uren ? new Date(uren[uur].t * 1000) : new Date();
     const items = zones.filter((z) => R.raakt(z, lon, lat)).map((z) => ({ naam: z.naam, id: z.id, ...R.zone(z, { ...k, datum: moment }) })).filter((z) => z.uitleg);
@@ -125,17 +125,19 @@
     regel("Weer", nw, !rijen ? (weerfout ? "Niet gecontroleerd" : "Wordt opgehaald...") : nw ? oorzaken(rijen.filter((r) => r.niveau === nw).map((r, i) => (i && !r.naam.startsWith("Kp") ? weernaam(r).toLowerCase() : weernaam(r)))) : "Binnen de limieten van je drone");
     if (uur) dl.append(el("dt", "", "Tijd"), el("dd", "", tijd(moment, { weekday: "long", hour: "2-digit", minute: "2-digit" })));
     const a = el("a", "", "Doe de laatste controle in GoDrone"); a.href = "https://map.godrone.nl/"; a.target = "_blank"; a.rel = "noopener";
-    kop.append(titel, dl, a); $("oordeel").replaceChildren(kop);
+    kop.append(titel, dl);
+    if (weerfout) { const b = el("button", "", "Weer opnieuw ophalen"); b.type = "button"; b.onclick = () => { weerfout = ""; toon(); haalWeer(); }; kop.append(b); }
+    kop.append(a); vak.append(kop);
 
-    vak.append(el("h2", "", "Zones op dit punt"));
-    if (!items.length) vak.append(el("p", "stil", "Geen zone uit het officiële bestand en geen Natura 2000-gebied."));
+    rest.append(el("h2", "", "Zones op dit punt"));
+    if (!items.length) rest.append(el("p", "stil", "Geen zone uit het officiële bestand en geen Natura 2000-gebied."));
     const ul = el("ul", "zones");
     for (const z of items) { const li = el("li"), d = el("div"); d.append(el("b", "", z.naam[0].toUpperCase() + z.naam.slice(1)), el("span", "", z.uitleg)); if (z.id) d.append(el("small", "", ` Zone ${z.id}`)); li.append(icoon(z.niveau, z.niveau ? WOORD[z.niveau] : "Nu niet actief"), d); ul.append(li); }
-    vak.append(ul);
+    rest.append(ul);
 
-    const weerkop = el("h2", "", "Weer"); if (uren) weerkop.append(el("small", "", tijd(moment, { weekday: "long", hour: "2-digit", minute: "2-digit" }))); vak.append(weerkop);
-    if (weerfout) { vak.append(el("p", "", weerfout)); const b = el("button", "", "Probeer opnieuw"); b.type = "button"; b.onclick = () => { weerfout = ""; toon(); haalWeer(); }; vak.append(b); }
-    else if (!rijen) vak.append(el("p", "stil", "Weer ophalen..."));
+    const weerkop = el("h2", "", "Weer"); if (uren) weerkop.append(el("small", "", tijd(moment, { weekday: "long", hour: "2-digit", minute: "2-digit" }))); rest.append(weerkop);
+    if (weerfout) rest.append(el("p", "", weerfout));
+    else if (!rijen) rest.append(el("p", "stil", "Weer ophalen..."));
     else {
       const strook = el("div"); strook.id = "uren"; strook.setAttribute("role", "group"); strook.setAttribute("aria-label", "Weer per uur");
       uren.forEach((u, i) => {
@@ -146,16 +148,16 @@
       });
       const tabel = el("table"), tb = el("tbody");
       for (const r of rijen) { const tr = el("tr", r.niveau ? "op" : ""), th = el("th", "", r.naam), s = el("td"); th.scope = "row"; if (r.grens) th.append(el("small", "", r.grens)); s.append(icoon(r.niveau, ["Goed", "Let op", "Niet vliegen"][r.niveau])); tr.append(th, el("td", "", r.waarde), s); tb.append(tr); }
-      tabel.append(tb); vak.append(strook, tabel, el("p", "stil", "Let op begint bij 70% van de windlimiet. Windstoten zijn berekend voor 10 m; hoger zijn ze vaak sterker."));
+      tabel.append(tb); rest.append(strook, tabel, el("p", "stil", "Let op begint bij 70% van de windlimiet. Windstoten zijn berekend voor 10 m; hoger zijn ze vaak sterker."));
       // CC BY 4.0: naam en licentie horen zichtbaar bij de weergegevens.
       const bron = el("p", "stil"), link = (t, u) => { const l = el("a", "", t); l.href = u; l.target = "_blank"; l.rel = "noopener"; return l; };
-      bron.append("Bron: ", link("Open-Meteo", "https://open-meteo.com/"), " met KNMI-model, ", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.nl"), ", hier beoordeeld voor je drone."); vak.append(bron);
+      bron.append("Bron: ", link("Open-Meteo", "https://open-meteo.com/"), " met KNMI-model, ", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.nl"), ", hier beoordeeld voor je drone."); rest.append(bron);
       strook.scrollLeft = schuif;
     }
-    vak.append(el("h2", "", "Dit staat niet op de kaart"));
+    rest.append(el("h2", "", "Dit staat niet op de kaart"));
     const c = el("ul", "check");
     for (const t of ["Tijdelijke vliegverboden (NOTAM's) en evenementen", "Spoorlijnen, hoogspanningslijnen en wegen vanaf 80 km/u", "Lokale regels, mensen en obstakels ter plekke"]) c.append(el("li", "", t));
-    vak.append(c);
+    rest.append(c);
   }
 
   // --- Zoeken op plaatsnaam ---
