@@ -28,3 +28,7 @@ Elke push naar `main` bouwt een nieuw image op `ghcr.io`, als de tests slagen.
 - `npm run test:bron`: controleert of de echte bronnen nog de verwachte vorm hebben. Draait elke maandag op GitHub en houdt publiceren niet tegen.
 
 Faalt een van de eerste twee, dan komt er geen nieuw image. De tests gebruiken poort 8206 en alleen openbare plekken; zet er geen persoonsgegevens in.
+
+De browsertests gebruiken [Playwright](https://playwright.dev/) (Apache-2.0), alleen bij het ontwikkelen; het zit niet in het image. De andere tests gebruiken de testfunctie van [Node.js](https://nodejs.org/api/test.html) (MIT).
+
+De bestanden in `test/voorbeeld/` zijn sterk ingekorte en aangepaste voorbeelden, met de opbouw en enkele waarden van de [pagina van het ministerie van IenW](https://www.luchtvaartindetoekomst.nl/onderwerpen/o/onbemande-luchtvaart) en het zonebestand dat daar staat. Gebruik ze niet als zonedata. De antwoorden voor weer, Kp-index, plaatszoeker, natuur en landsgrens zijn verzonnen.
