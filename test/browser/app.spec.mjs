@@ -96,7 +96,7 @@ test("laden de zones niet, dan zegt de app dat", async ({ page, context, nep }) 
   nep.scriptfoutMag = true;
   await context.route("**/data/zones.json", (route) => route.fulfill({ status: 503 }));
   await page.goto("/");
-  await expect(page.locator("#oordeel")).toContainText("De dronezones laden lukt niet");
+  await expect(page.locator("#oordeel")).toContainText("De app kan de zones niet ophalen");
 });
 
 test("A3: de app wijst op de afstand tot bebouwing en is nooit groen", async ({ page, context }) => {
@@ -239,7 +239,7 @@ for (const width of [320, 390, 768, 834, 1440]) test(`'Mijn locatie' staat naast
   // Geen toestemming: de treffers maken plaats voor de melding.
   await context.clearPermissions();
   await hier.click();
-  await expect(melding).toContainText(/geen toestemming|niet te bepalen/);
+  await expect(melding).toContainText(/geen toestemming|niet bepalen/);
   await expect(treffers).toBeEmpty();
   await expect(hier).toBeEnabled();
   expect(await overlap()).toEqual([]);

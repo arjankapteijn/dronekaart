@@ -27,14 +27,14 @@
     </div>
     <ul id="treffers" aria-live="polite"></ul>
     <p id="melding" role="status" hidden></p>
-    <div id="kaart" aria-label="Kaart met dronezones"></div>
+    <div id="kaart" aria-label="Kaart met zones"></div>
     <details id="legenda">
       <summary>Legenda</summary>
       <ul>
         <li><i class="k rood"></i>Verboden</li>
         <li><i class="k oranje"></i>Met voorwaarden</li>
         <li><label><i class="k groen"></i>Natura 2000<input type="checkbox" id="natuuraan" checked></label></li>
-        <li><label><i class="k lijn paars"></i>Wegen 80+ km/u<input type="checkbox" id="wegaan" checked></label></li>
+        <li><label><i class="k lijn paars"></i>Wegen vanaf 80 km/u<input type="checkbox" id="wegaan" checked></label></li>
         <li><label><i class="k lijn zwart"></i>Spoor en tram<input type="checkbox" id="spooraan" checked></label></li>
         <li><label><i class="k lijn blauw"></i>Hoogspanning<input type="checkbox" id="stroomaan" checked></label></li>
         <li class="stil" id="zoomtip">Zoom in voor de lijnen</li>
@@ -56,7 +56,7 @@
           <label>Max. °C<input id="e-tmax" type="number" min="20" max="60" value="40"></label>
           <label>Subcategorie<select id="e-sub"><option>A1</option><option>A2</option><option selected>A3</option></select></label>
         </div>
-        <label id="a2rij" class="vink" hidden><input id="a2" type="checkbox"> Ik heb het A2-certificaat</label>
+        <label id="a2rij" class="vink" hidden><input id="a2" type="checkbox"> Ik heb het A2-vaardigheidsbewijs</label>
         <p id="dronefeit" class="stil"></p>
         <label for="hoogte">Vlieghoogte <output id="hoogteuit" for="hoogte"></output></label>
         <input id="hoogte" type="range" min="10" max="120" step="10" value="120">
@@ -66,30 +66,29 @@
     <div id="details"></div>
 
     <footer>
-      <p>Hulpmiddel voor de open categorie, geen officiële bron. Je blijft zelf verantwoordelijk.</p>
-      <p id="verouderd" class="oud" hidden>De dronezones zijn mogelijk verouderd. Gebruik GoDrone.</p>
+      <p>Deze app is een hulpmiddel voor de open categorie en geen officiële bron. Je bent zelf verantwoordelijk.</p>
+      <p id="verouderd" class="oud" hidden>De zones zijn mogelijk verouderd. Controleer je plek in GoDrone.</p>
       <details>
         <summary>Privacy en bronnen</summary>
         <h3>Privacy</h3>
         <ul>
-          <li>Je keuze van drone, hoogte en A2-certificaat blijft in deze browser.</li>
-          <li>Je locatie en gekozen plek worden niet bewaard en gaan niet naar de server van deze app.</li>
-          <li>Open-Meteo (weer) krijgt je plek, afgerond op ongeveer een kilometer.</li>
-          <li>PDOK (kaart) ziet welk kaartdeel je bekijkt. Na 'Mijn locatie' is dat je omgeving.</li>
-          <li>Wat je zoekt, blijft in je browser.</li>
+          <li>De app bewaart je locatie en gekozen plek niet. Ze gaan ook niet naar de server van de app.</li>
+          <li>Je instellingen en zoektekst blijven in je browser.</li>
+          <li>Open-Meteo (weer) krijgt je gekozen plek, afgerond op ongeveer 1 km.</li>
+          <li>PDOK (kaart) ziet welk deel van de kaart je bekijkt. Na 'Mijn locatie' is dat je omgeving.</li>
           <li>NOAA (zonnestorm) krijgt geen locatie.</li>
-          <li>Deze site en deze drie diensten zien je IP-adres.</li>
+          <li>De server van de app en deze drie diensten zien je IP-adres.</li>
         </ul>
         <h3>Bronnen</h3>
         <ul>
-          <li>Zones: ministerie van IenW<span id="versie"></span></li>
-          <li>Natuur: RVO via PDOK</li>
-          <li>Kaart en landsgrens: Kadaster via PDOK (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>; landsgrens vereenvoudigd)</li>
-          <li>Plaatsen, wijken en buurten: Kadaster via PDOK (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>; bewerkt tot punten)</li>
+          <li>Geografische zones: ministerie van IenW<span id="versie"></span></li>
+          <li>Natura 2000: RVO via PDOK</li>
           <li>Wegen: Rijkswaterstaat<span id="wegenversie"></span></li>
           <li>Spoor, hoogspanning en autowegen: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bijdragers</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>)<span id="osmversie"></span></li>
-          <li>Weer: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> met KNMI-model en regenkans van ECMWF (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>)</li>
+          <li>Kaart, landsgrens en plaatsen: Kadaster via PDOK (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>; grens en plaatsen bewerkt)</li>
+          <li>Weer: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> met KNMI en ECMWF (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>)</li>
           <li>Zonnestorm (Kp-index): NOAA</li>
+          <li>Daglicht: <a href="https://wetten.overheid.nl/jci1.3:c:BWBR0035899&amp;artikel=18" target="_blank" rel="noopener">Besluit luchtverkeer 2014, artikel 18</a></li>
           <li>Kaartweergave: <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a></li>
         </ul>
       </details>

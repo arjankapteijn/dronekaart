@@ -28,8 +28,8 @@ const NAMEN = [
   [/^Gebied met verbod vanuit beveiligingsoverwegingen.*/i, () => "Beveiligd gebied"],
   [/^Industriegebied met risicos.*/i, () => "Industriegebied met risico op zware ongevallen"],
   [/^(?:Gebied )?(.+?) Havengebied met risicos.*/i, (m) => `Havengebied ${m[1]}`],
-  [/^(E[HD][A-Z]{2}) nabijheid van vliegveld.*/i, (m) => `Vliegveld ${m[1]}`],
-  [/^Nabijheid van vliegveld voor bemand luchtverkeer (?:E[HD][A-Z]{2} )?(.+?) CTR$/i, (m) => `Vliegveld ${m[1].split(" ").map(netjes).join(" ")}`],
+  [/^(E[HD][A-Z]{2}) nabijheid van vliegveld.*/i, (m) => `Luchthaven ${m[1]}`],
+  [/^Nabijheid van vliegveld voor bemand luchtverkeer (?:E[HD][A-Z]{2} )?(.+?) CTR$/i, (m) => `Luchthaven ${m[1].split(" ").map(netjes).join(" ")}`],
   [/^CTR Zone (\w+) (?:NL deel )?(.+?)(?: polygoon\d+)?$/i, (m) => `Luchthaven ${m[2]} (CTR-zone ${m[1]})`],
   [/^TRAUMAHELIKOPTER landingsplaats ([^/]+)\/.*/i, (m) => `Landingsplaats traumahelikopter ${netjes(m[1])}`],
   [/^TRAUMAHELIKOPTER en reddingshelikopter landingsplaats (\w+)$/i, (m) => `Landingsplaats trauma- en reddingshelikopter ${m[1]}`],
@@ -55,28 +55,28 @@ function naam(z) {
 // keuze: { sub: "A1"|"A2"|"A3", hoogte: meters, datum: Date }. Geeft null als de zone boven 120 m begint.
 function zone(z, { sub, hoogte, datum }) {
   if (z.onder >= 119) return null;
-  const tijden = z.tijden ? " Geldt volgens het zonebestand op bepaalde tijden; deze kaart gaat uit van altijd." : "";
+  const tijden = z.tijden ? " Dit geldt op bepaalde tijden. De app gaat voor de zekerheid uit van altijd." : "";
   switch (soort(z)) {
     case "dodenherdenking": {
       const dag = new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", day: "numeric", month: "numeric" }).format(datum);
-      return dag === "4-5" ? { niveau: 2, uitleg: "Vandaag verboden vanwege Dodenherdenking." } : { niveau: 0, uitleg: "Geldt alleen tijdens Dodenherdenking op 4 mei." };
+      return dag === "4-5" ? { niveau: 2, uitleg: "Vandaag verboden vanwege Dodenherdenking." } : { niveau: 0, uitleg: "Dit verbod geldt alleen tijdens Dodenherdenking op 4 mei." };
     }
     case "max30": {
       if (sub === "A3") return { niveau: 2, uitleg: "Verboden in subcategorie A3." + tijden };
-      const extra = z.type === "REQ_AUTHORIZATION" ? " Soms geldt hier een vliegverbod of is toestemming van Defensie nodig: controleer GoDrone." : "";
+      const extra = z.type === "REQ_AUTHORIZATION" ? " Soms is vliegen hier verboden of heb je toestemming van Defensie nodig. Controleer dit in GoDrone." : "";
       return hoogte > 30
-        ? { niveau: 2, uitleg: `Maximaal 30 m boven de grond, jij koos ${hoogte} m.${extra}${tijden}` }
-        : { niveau: 1, uitleg: `Maximaal 30 m boven de grond.${extra}${tijden}` };
+        ? { niveau: 2, uitleg: `Vlieg hier maximaal 30 m boven de grond. Je koos ${hoogte} m.${extra}${tijden}` }
+        : { niveau: 1, uitleg: `Vlieg hier maximaal 30 m boven de grond.${extra}${tijden}` };
     }
     case "tegenstrijdig":
-      return { niveau: 2, uitleg: "Het zonebestand spreekt zichzelf hier tegen. Vlieg niet tot je dit in GoDrone hebt gecontroleerd." };
+      return { niveau: 2, uitleg: "De gegevens over deze zone spreken elkaar tegen. Controleer dit eerst in GoDrone." };
     case "voorwaarde":
       // Zone 3 rond een luchthaven: de open categorie mag hier, met deze ene voorwaarde.
-      return { niveau: 1, uitleg: /^Neem direct contact op met de politie in geval van verlies van controle/i.test(z.regel) ? "Vliegen mag. Verlies je de controle over je drone, bel dan direct de politie." : z.regel + "." };
+      return { niveau: 1, uitleg: /^Neem direct contact op met de politie in geval van verlies van controle/i.test(z.regel) ? "Vliegen mag. Verlies je de controle over je drone? Bel dan direct de politie (0900-8844)." : z.regel + "." };
     case "verbod":
       return { niveau: 2, uitleg: "Verboden in de open categorie." + tijden };
     default:
-      return { niveau: 2, uitleg: "Onbekende regel, dus ga uit van verboden: " + z.regel };
+      return { niveau: 2, uitleg: "De app kent deze regel niet. Ga uit van een verbod. De regel is: " + z.regel };
   }
 }
 
@@ -96,7 +96,7 @@ function weer(u, drone, hoogte, nu) {
   const of = (v, f) => (Number.isFinite(v) ? f(v) : "onbekend");
   const op = windOp(u, hoogte);
   return [
-    { naam: "Windstoten (10 m)", waarde: of(u.stoot, km), grens: `max ${km(max)}`, niveau: wind(u.stoot) },
+    { naam: "Windstoten op 10 m", waarde: of(u.stoot, km), grens: `max ${km(max)}`, niveau: wind(u.stoot) },
     { naam: `Wind op ${hoogte} m`, waarde: of(op, km), grens: `max ${km(max)}`, niveau: wind(op) },
     { naam: "Regen", waarde: of(u.regen, (v) => `${v.toLocaleString("nl-NL")} mm`) + (Number.isFinite(u.kans) ? `, kans ${u.kans}%` : ""), grens: "droog",
       niveau: u.regen > 0 ? 2 : !Number.isFinite(u.regen) || !(u.kans < 30) ? 1 : 0 },

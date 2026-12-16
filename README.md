@@ -12,7 +12,7 @@ De app geeft één oordeel per plek. Het strengste onderdeel bepaalt het oordeel
 
 | Oordeel | Betekenis |
 |---|---|
-| Geen belemmering gevonden | De app vond geen verbod. Het weer past bij je drone. |
+| Geen beperking gevonden | De app vond geen verbod. Het weer past bij je drone. |
 | Let op | Controleer dit zelf voordat je vliegt. |
 | Niet vliegen | Het is verboden, of het weer is te slecht voor je drone. |
 
@@ -41,6 +41,7 @@ Deze grenzen komen niet uit een wet of bron:
 
 - De app telt 6 tot 25 m op bij de afstanden hierboven. Zo is er ruimte voor fouten in de kaart.
 - Een tramlijn geeft 'Let op'. De wet zegt niet of een tramlijn een spoorlijn is.
+- Een ondergrondse hoogspanningskabel geeft 'Let op'. De wet noemt geen uitzondering, maar de [uitleg van TenneT](https://tennet-drupal.s3.eu-central-1.amazonaws.com/default/2024-06/E060%20-%20Dronevluchten%20Hoogspanningsverbindingen_DEF%2006%202024.pdf) gaat alleen over bovengrondse lijnen.
 - Wind geeft 'Let op' vanaf 70% van de limiet van je drone.
 - Zicht geeft 'Let op' onder 5 km.
 
@@ -63,7 +64,7 @@ Je hebt Docker nodig, en een reverse proxy met https. Zonder https werkt 'Mijn l
    ```
 3. Stuur je reverse proxy naar poort 8091.
 
-De container ververst de dronezones elke dag. Hij kiest het nieuwste geldige bestand van twee sites. Lukt dat niet, dan blijven de vorige zones staan. Na drie dagen geeft de app 'Let op'.
+De container ververst de zones elke dag. Hij kiest het nieuwste geldige bestand van twee sites. Lukt dat niet, dan blijven de vorige zones staan. Na drie dagen geeft de app 'Let op'.
 
 ## Ontwikkelen
 
@@ -93,13 +94,29 @@ Een wijziging op `main` start de tests. Slagen de tests, dan maakt GitHub een ni
 
 GitHub test de echte bronnen elke maandag. Een fout daarin houdt een nieuwe versie niet tegen.
 
+### Vaste woorden
+
+De app gebruikt de woorden van [Veilig drone vliegen](https://www.veiligdronevliegen.nl/) en van de wet. Gebruik voor één begrip steeds hetzelfde woord. Schrijf korte zinnen met één opdracht per zin.
+
+| Gebruik | Niet |
+|---|---|
+| plek | punt, vlieglocatie |
+| zone | dronezone, vliegzone |
+| beperking | belemmering |
+| luchthaven | vliegveld |
+| autosnelweg | snelweg |
+| C0-label | klasse C0 |
+| A2-vaardigheidsbewijs | A2-certificaat |
+| in het donker | 's nachts |
+| controleer | check, kijk na |
+
 ### Testgegevens
 
-De tests gebruiken alleen openbare plekken. De bestanden in `test/voorbeeld/` zijn ingekort en aangepast. Gebruik ze niet als dronezones.
+De tests gebruiken alleen openbare plekken. De bestanden in `test/voorbeeld/` zijn ingekort en aangepast. Gebruik ze niet als zones.
 
 ## Gegevens verversen
 
-De dronezones verversen vanzelf. Ververs de andere gegevens met de hand:
+De zones verversen vanzelf. Ververs de andere gegevens met de hand:
 
 | Opdracht | Gegevens | Wanneer | Download |
 |---|---|---|---|
@@ -136,7 +153,7 @@ Je browser vraagt ook gegevens op bij drie andere diensten. Deze site en deze di
 
 | Gegevens | Bron | Licentie | Datum |
 |---|---|---|---|
-| Dronezones | Ministerie van IenW: [Veilig drone vliegen](https://www.veiligdronevliegen.nl/voordat-je-gaat-vliegen/waar-kan-ik-vliegen) en [Luchtvaart in de toekomst](https://www.luchtvaartindetoekomst.nl/onderwerpen/o/onbemande-luchtvaart) | CC0 1.0 ([1](https://www.veiligdronevliegen.nl/service/copyright), [2](https://www.luchtvaartindetoekomst.nl/service/copyright)) | Elke dag |
+| Geografische zones | Ministerie van IenW: [Veilig drone vliegen](https://www.veiligdronevliegen.nl/voordat-je-gaat-vliegen/waar-kan-ik-vliegen) en [Luchtvaart in de toekomst](https://www.luchtvaartindetoekomst.nl/onderwerpen/o/onbemande-luchtvaart) | CC0 1.0 ([1](https://www.veiligdronevliegen.nl/service/copyright), [2](https://www.luchtvaartindetoekomst.nl/service/copyright)) | Elke dag |
 | Natura 2000 | [RVO via PDOK](https://api.pdok.nl/rvo/natura2000/ogc/v1) | [Publiek domein](https://creativecommons.org/publicdomain/mark/1.0/deed.nl) | Elke dag |
 | Landsgrens | [Kadaster via PDOK](https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1) | [CC BY 4.0][ccby] | Elke dag |
 | Wegen vanaf 80 km/u | [Rijkswaterstaat](https://data.overheid.nl/dataset/58496-wegkenmerkendatabase-wkd---geopackage-bestanden) | [Publiek domein](https://creativecommons.org/publicdomain/mark/1.0/deed.nl) | 1 december 2026 |
@@ -152,7 +169,7 @@ De gegevens zijn bewerkt:
 - Natuurgebieden en de landsgrens zijn vereenvoudigd tot ongeveer 20 m.
 - Wegen zijn vereenvoudigd tot ongeveer 5 m. Spoor en hoogspanning zijn vereenvoudigd tot ongeveer 3 m.
 - Elke plaats is één punt in de bebouwing.
-- De dronezones zijn niet vereenvoudigd.
+- De zones zijn niet vereenvoudigd.
 
 `public/data/infra.json` valt onder de ODbL. Deel je een bewerking van dit bestand? Vermeld dan OpenStreetMap en houd dezelfde licentie aan.
 
@@ -161,6 +178,7 @@ De gegevens zijn bewerkt:
 | Regel | Bron | Geldig vanaf |
 |---|---|---|
 | Open categorie | [Government.nl](https://www.government.nl/faq/aviation/where-can-i-fly-a-drone) (Engels) | |
+| Subcategorieën A1, A2 en A3 | [Veilig drone vliegen](https://www.veiligdronevliegen.nl/maak-je-drone-vliegklaar/in-welke-categorie-vlieg-jij) | |
 | Drones onder 250 g | [Rijksoverheid](https://www.rijksoverheid.nl/vraag-en-antwoord/drone/vliegen-drone-lichter-250-gram) | |
 | Zones bij burgerluchthavens | [Staatscourant 2026, 33389](https://zoek.officielebekendmakingen.nl/stcrt-2026-33389.html), artikel 3a, en [uitleg van IenW](https://www.veiligdronevliegen.nl/voordat-je-gaat-vliegen/vliegen-rondom-een-luchthaven) | 26 november 2026 |
 | Begin en einde van het daglicht | [Besluit luchtverkeer 2014, artikel 1](https://wetten.overheid.nl/jci1.3:c:BWBR0035899&artikel=1) | 1 juli 2024 |
