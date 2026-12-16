@@ -22,7 +22,7 @@
     const { drone: d, sub, hoogte } = keuze();
     $("eigen").hidden = d.id !== "eigen"; $("a2rij").hidden = d.klasse !== "C2";
     $("hoogteuit").textContent = `${hoogte} m`;
-    $("dronefeit").textContent = (d.klasse ? `Klasse ${d.klasse}, ${d.gewicht}, wind tot ${Math.round(d.wind * 3.6)} km/u. ` : "") + `Subcategorie ${sub}: ${SUBTEKST[sub]}.`;
+    $("dronefeit").textContent = (d.klasse ? `${d.klasse === "geen" ? "Zonder klasselabel" : `Klasse ${d.klasse}`}, ${d.gewicht}, wind tot ${Math.round(d.wind * 3.6)} km/u. ` : "") + `Subcategorie ${sub}: ${SUBTEKST[sub]}.`;
     try { localStorage.setItem("dronekaart", JSON.stringify({ drone: $("drone").value, hoogte, a2: $("a2").checked })); } catch {}
   }
 

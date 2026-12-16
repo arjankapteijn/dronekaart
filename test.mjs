@@ -28,4 +28,6 @@ assert.ok(Math.abs(R.windOp(goed, 45) - 11) < 1e-9);
 const cirkel = { cirkel: [5, 52, 1000] }, blok = { vlak: [[[5, 52], [5.01, 52], [5.01, 52.01], [5, 52.01], [5, 52]]] };
 assert.ok(Math.abs(R.afstandTot(cirkel, 5, 52.01) - 112) < 3); assert.equal(R.afstandTot(cirkel, 5, 52), 0);
 assert.ok(Math.abs(R.afstandTot(blok, 5.005, 52.011) - 111) < 2); assert.equal(R.afstandTot(blok, 5.005, 52.005), 0);
+const mini = DRONES.find((x) => x.id === "mavic-mini"), wm = (o) => R.ergste(R.weer({ ...goed, ...o }, mini, 30));
+assert.deepEqual([wm({}), wm({ stoot: 22 }), wm({ stoot: 29 }), wm({ temp: 3 }), wm({ temp: -1 })], [0, 1, 2, 1, 2], "Mavic Mini: 8 m/s en 0 tot 40 graden");
 console.log("Alle controles geslaagd");
