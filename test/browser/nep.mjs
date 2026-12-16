@@ -1,0 +1,53 @@
+// Vaste nepantwoorden voor weer, Kp-index en plaatszoeker. Al het andere verkeer naar buiten wordt geblokkeerd.
+import { test as basis, expect } from "@playwright/test";
+
+export const NU = new Date("2026-12-16T12:00:00Z");
+// Openbare plekken met een bekend oordeel in de zonedata.
+export const PLEK = {
+  domplein: { latitude: 52.0907, longitude: 5.1214 }, // geen zone
+  schiphol: { latitude: 52.3095, longitude: 4.7612 }, // verboden
+  dwingeloo: { latitude: 52.834, longitude: 6.369 }, // Brink: hooguit 30 m
+  deventer: { latitude: 52.2515, longitude: 6.1606 }, // Brink: geen zone, wel een op ongeveer 240 m
+};
+
+const UREN = 36, begin = NU / 1000;
+const weer = (stoot) => {
+  const vast = { temperature_2m: 15, precipitation: 0, precipitation_probability: 0, visibility: 20000, wind_speed_10m: 10, wind_speed_80m: 12, wind_speed_100m: 13, wind_speed_120m: 14, wind_gusts_10m: stoot };
+  const hourly = { time: Array.from({ length: UREN }, (_, i) => begin + i * 3600) };
+  for (const [k, v] of Object.entries(vast)) hourly[k] = Array(UREN).fill(v);
+  return { hourly };
+};
+const kp = Array.from({ length: 13 }, (_, i) => ({ time_tag: new Date(NU.getTime() + i * 10_800_000).toISOString().slice(0, 19), kp: 2 }));
+const punt = ({ longitude, latitude }) => `POINT(${longitude} ${latitude})`;
+
+export const test = basis.extend({
+  // Elke test krijgt `nep`: pas de antwoorden aan en lees terug wat er naar buiten ging.
+  nep: [async ({ context, page }, use) => {
+    const nep = { offline: false, weerLukt: true, stoot: 15, verzoeken: [] }, fouten = [];
+    await context.route((url) => url.hostname !== "127.0.0.1", (route) => {
+      const url = new URL(route.request().url());
+      if (nep.offline) return route.abort("internetdisconnected");
+      nep.verzoeken.push(url);
+      if (url.hostname === "api.open-meteo.com") return nep.weerLukt ? route.fulfill({ json: weer(nep.stoot) }) : route.fulfill({ status: 503 });
+      if (url.hostname === "services.swpc.noaa.gov") return route.fulfill({ json: kp });
+      if (url.pathname.includes("/locatieserver/")) {
+        const plek = PLEK[url.searchParams.get("q").toLowerCase()];
+        return route.fulfill({ json: { response: { docs: plek ? [{ weergavenaam: url.searchParams.get("q"), centroide_ll: punt(plek) }] : [] } } });
+      }
+      return route.abort();
+    });
+    page.on("pageerror", (e) => fouten.push(e.message));
+    page.on("console", (m) => { if (/content security policy/i.test(m.text())) fouten.push(m.text()); });
+    await page.clock.setFixedTime(NU);
+    await use(nep);
+    expect(fouten, "geen scriptfouten of geblokkeerde onderdelen").toEqual([]);
+  }, { auto: true }],
+});
+
+// 0 geen belemmering, 1 let op, 2 niet vliegen.
+export const verwachtNiveau = (page, n) => expect(page.locator("#oordeel")).toHaveAttribute("data-niveau", n instanceof RegExp ? n : String(n));
+export async function staOp(context, plek, accuracy = 10) {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ ...plek, accuracy });
+}
+export { expect };

@@ -32,12 +32,30 @@ De grenzen voor 'Let op' (70% van de windlimiet, minder dan 5 km zicht) zijn eig
 Niet op de kaart: NOTAM's, evenementen, spoorlijnen, hoogspanningslijnen en wegen vanaf 80 km/u.
 
 ## Privacy
-Geen account, cookies of statistieken. Locaties gaan niet naar deze server. De weerdienst krijgt een punt dat op ongeveer een kilometer is afgerond; de kaartdienst ziet welk kaartdeel je bekijkt.
+Geen account, cookies of statistieken. Je keuze van drone, hoogte en A2-certificaat blijft in je browser. Je locatie en gekozen punt worden niet bewaard en gaan niet naar deze server.
+
+Je browser haalt gegevens ook rechtstreeks op bij andere diensten:
+- **Open-Meteo** (weer) krijgt een punt dat op ongeveer een kilometer is afgerond.
+- **PDOK** (kaart en zoeken) ziet welk kaartdeel je bekijkt en op welke plaatsnaam je zoekt. Na 'Mijn locatie' is dat kaartdeel je omgeving.
+- **NOAA** (Kp-index) krijgt geen locatie.
+
+Deze site en deze drie diensten zien je IP-adres.
 
 ## Draaien
 `docker compose up -d` met [compose.yaml](compose.yaml), achter een reverse proxy met https (nodig voor de locatie). De container ververst de zones elke dag zelf.
 
-Elke push naar `main` bouwt een nieuw image op `ghcr.io`.
+Elke push naar `main` bouwt een nieuw image op `ghcr.io`, als de tests slagen.
 
 ## Ontwikkelen
 `npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`.
+
+## Testen
+- `npm test`: regels, zonedata, server en ophaalscript. Heeft geen installatie of internet nodig.
+- `npm ci` en daarna `npm run test:browser`: de app in Chrome, met nepantwoorden voor weer, Kp-index en plaatszoeker. Chrome moet geïnstalleerd zijn.
+- `npm run test:bron`: controleert of de echte bronnen nog de verwachte vorm hebben. Draait elke maandag op GitHub en houdt publiceren niet tegen.
+
+Faalt een van de eerste twee, dan komt er geen nieuw image. De tests gebruiken poort 8206 en alleen openbare plekken; zet er geen persoonsgegevens in.
+
+De browsertests gebruiken [Playwright](https://playwright.dev/) (Apache-2.0), alleen bij het ontwikkelen; het zit niet in het image. De andere tests gebruiken de testfunctie van [Node.js](https://nodejs.org/api/test.html) (MIT).
+
+De bestanden in `test/voorbeeld/` zijn sterk ingekorte en aangepaste voorbeelden, met de opbouw en enkele waarden van de [pagina van het ministerie van IenW](https://www.luchtvaartindetoekomst.nl/onderwerpen/o/onbemande-luchtvaart) en het zonebestand dat daar staat. Gebruik ze niet als zonedata. De antwoorden voor weer, Kp-index, plaatszoeker, natuur en landsgrens zijn verzonnen.
