@@ -2,6 +2,6 @@
   "name": "dronekaart",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server/server.js", "test": "node test.mjs", "zones": "node update-zones.mjs" },
+  "scripts": { "start": "node server/server.js", "test": "node --test test.mjs \"test/*.test.mjs\"", "zones": "node update-zones.mjs", "infra": "node update-infra.mjs" },
   "engines": { "node": ">=24" }
 }

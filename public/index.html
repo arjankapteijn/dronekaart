@@ -44,15 +44,16 @@
 
     <footer>
       <p id="versie"></p>
+      <p id="infraversie"></p>
       <p>Hulpmiddel, geen officiële bron. Je bent als piloot zelf verantwoordelijk. Je keuze van drone en hoogte blijft in deze browser; je locatie en gekozen punt worden niet bewaard en gaan niet naar de server van deze app. De weerdienst krijgt een punt dat is afgerond op ongeveer een kilometer. De kaartdienst ziet welk kaartdeel je bekijkt.</p>
-      <p>Zones: ministerie van IenW. Natuur en kaart: RVO en Kadaster via PDOK. Weer: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> en KNMI (CC BY 4.0). Kp-index: NOAA.</p>
+      <p>Zones: ministerie van IenW. Natuur en kaart: RVO en Kadaster via PDOK. Wegen: Rijkswaterstaat. Spoor, hoogspanning en autowegen: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bijdragers</a> (ODbL). Weer: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> en KNMI (CC BY 4.0). Kp-index: NOAA.</p>
     </footer>
   </section>
   <div id="kaartvak">
     <div id="kaart" aria-label="Kaart met dronezones"></div>
     <button type="button" id="hier"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /><circle cx="12" cy="12" r="6"/></svg>Mijn locatie</button>
     <p id="melding" role="status" hidden></p>
-    <div id="legenda"><span><i class="k rood"></i>Verboden</span><span><i class="k oranje"></i>Met voorwaarden</span><label><input type="checkbox" id="natuuraan" checked><i class="k groen"></i>Natura 2000</label></div>
+    <div id="legenda"><span><i class="k rood"></i>Verboden</span><span><i class="k oranje"></i>Met voorwaarden</span><label><input type="checkbox" id="natuuraan" checked><i class="k groen"></i>Natura 2000</label><label><input type="checkbox" id="infraaan" checked><i class="k paars"></i>Weg<i class="k zwart"></i>Spoor<i class="k blauw"></i>Stroom</label></div>
   </div>
 </main>
 <script src="vendor/leaflet/leaflet.js"></script>
@@ -60,6 +61,7 @@
 <script src="data/natuur.js"></script>
 <script src="drones.js"></script>
 <script src="regels.js"></script>
+<script src="infrastructuur.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
