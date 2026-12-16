@@ -1,25 +1,23 @@
 // Haalt wegen vanaf 80 km/u, autosnelwegen, autowegen, spoor en hoogspanning op.
-// Gebruik: node update-infra.mjs [pad naar Snelheden.gpkg]   (schrijft public/data/infra.js)
+// Gebruik: node update-infra.mjs [pad naar Snelheden.gpkg]   (schrijft public/data/infra.json)
 // Verdachte gegevens worden geweigerd: dan blijft de vorige goede versie staan.
-// Bevat de bron echt veel minder? Controleer dat zelf en draai met --minder-mag.
 // Los van update-zones.mjs: de bron is ruim 300 MB en verandert weinig, dus dit draait op een
 // ontwikkelcomputer en het resultaat gaat mee in het image. Nodig: Node 24 en het programma unzip.
 import { execFileSync } from "node:child_process";
 import { createWriteStream } from "node:fs";
-import { mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { gzipSync } from "node:zlib";
-import "./public/regels.js";
-import "./public/infrastructuur.js";
+import { bewaar, controleerAantal, haal, haalTekst, IMAGE, leesJson, minderMag, naarGraden, naarMeters, vereenvoudig } from "./bron.mjs";
+import * as I from "./public/infrastructuur.js";
+import { totStuk } from "./public/meetkunde.js";
 
-const DOEL = join(import.meta.dirname, "public/data/infra.js");
+const DOEL = join(IMAGE, "infra.json"), RUIM = { signal: AbortSignal.timeout(1_200_000) };
 const WKD = "https://downloads.rijkswaterstaatdata.nl/wkd/geogegevens/Geopackage/Maximum%20snelheden/";
 const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
-const KX = 111320 * Math.cos((52.2 * Math.PI) / 180), KY = 111320; // graden naar meters, midden van Nederland
 
 // --- Meetkunde ---
 // Rijksdriehoek naar lengte/breedte (benadering van Schreutelkamp en Strang van Hees, fout onder 1 m).
@@ -63,48 +61,13 @@ function keten(lijnen) {
     return [l];
   });
 }
-// Afstand in meters van p tot lijnstuk a-b, alles in meters.
-function totStuk(p, a, b) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy;
-  const t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0;
-  return Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
-}
-// Douglas-Peucker; tolerantie in meters. Een ring wordt eerst op het verste punt gesplitst.
-function vereenvoudig(p, tol) {
-  const houd = new Uint8Array(p.length), n = p.length - 1;
-  let ver = 0, verD = -1;
-  p.forEach((q, i) => { const d = Math.hypot(q[0] - p[0][0], q[1] - p[0][1]); if (d > verD) { verD = d; ver = i; } });
-  houd[0] = houd[ver] = houd[n] = 1;
-  const stapel = [[0, ver], [ver, n]];
-  while (stapel.length) {
-    const [a, b] = stapel.pop();
-    let max = tol, k = -1;
-    for (let i = a + 1; i < b; i++) { const d = totStuk(p[i], p[a], p[b]); if (d > max) { max = d; k = i; } }
-    if (k > 0) { houd[k] = 1; stapel.push([a, k], [k, b]); }
-  }
-  return p.filter((_, i) => houd[i]);
-}
-const naarMeters = (l) => l.map(([x, y]) => [x * KX, y * KY]);
-
-// --- Controle: dezelfde strengheid als update-zones.mjs ---
-// Volgt geen doorverwijzingen en breekt af boven maxMB. Geeft de stukken een voor een door.
-async function* haal(url, maxMB, opties = {}) {
-  const r = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(1200000), ...opties });
-  if (!r.ok) throw new Error(`${r.status} bij ${url}`);
-  let bytes = 0;
-  for await (const deel of r.body) {
-    if ((bytes += deel.length) > maxMB * 1e6) throw new Error(`Antwoord te groot (meer dan ${maxMB} MB) bij ${url}`);
-    yield deel;
-  }
-}
-const haalTekst = async (...a) => Buffer.concat(await Array.fromAsync(haal(...a))).toString("utf8");
-
+// --- Controle ---
 const MINIMUM_KM = { weg: 18000, spoor: 6000, spoortunnel: 100, tram: 500, hoogspanning: 3500, kabel: 2500, station: 150 };
-const lengteKm = (lijnen) => lijnen.reduce((s, { p }) => s + p.reduce((m, q, i) => (i ? m + Math.hypot((q[0] - p[i - 1][0]) * KX, (q[1] - p[i - 1][1]) * KY) / 1000 : 0), 0), 0);
+const lengteKm = (lijnen) => lijnen.reduce((s, { p }) => s + naarMeters(p).reduce((m, q, i, r) => (i ? m + Math.hypot(q[0] - r[i - 1][0], q[1] - r[i - 1][1]) / 1000 : 0), 0), 0);
 // Op deze openbare plekken staat de uitkomst vast (laatste getal: hooguit zoveel meter). Klopt dat niet, dan klopt de bron of de verwerking niet.
 const PLEKKEN = [["A2 bij Breukelen", 4.9879, 52.1711, "weg", 60], ["Utrecht Centraal", 5.1101, 52.0894, "spoor", 30], ["hoogspanning bij Diemen", 5.01, 52.335, "hoogspanning", 150], ["metro onder de Dam", 4.8926, 52.3731, "spoortunnel", 70]];
-export function controleer(nieuw, vorig, { minderMag = false, nu = Date.now() } = {}) {
-  const infra = INFRA.lees(nieuw), eerder = vorig ? INFRA.lees(vorig) : null;
+export function controleer(nieuw, vorig, { mag = minderMag, nu = Date.now() } = {}) {
+  const infra = I.lees(nieuw), eerder = vorig ? I.lees(vorig) : null;
   for (const [wat, datum, dagen] of [["wegen", nieuw.meta?.wegen, 120], ["OpenStreetMap", nieuw.meta?.osm, 14]]) {
     const oud = (nu - Date.parse(datum)) / 864e5;
     if (!(oud >= -1 && oud <= dagen)) throw new Error(`Peildatum van ${wat} ontbreekt, ligt in de toekomst of is te oud: ${datum}`);
@@ -115,9 +78,9 @@ export function controleer(nieuw, vorig, { minderMag = false, nu = Date.now() } 
     for (const { w, z, o, n } of lijnen) if (!(w <= 8 && o >= 2 && z <= 56 && n >= 50 && w >= -2 && o <= 12 && z >= 48 && n <= 62)) throw new Error(`Coördinaat buiten Nederland bij ${soort}: ${w}, ${z}`);
     const km = lengteKm(lijnen), was = eerder ? lengteKm(eerder[soort]) : 0;
     if (km < MINIMUM_KM[soort]) throw new Error(`Onverwacht weinig ${soort} (${Math.round(km)} km); niet overgenomen.`);
-    if (km < was * 0.9 && !minderMag) throw new Error(`Veel minder ${soort} dan in de vorige versie (${Math.round(km)} in plaats van ${Math.round(was)} km); niet overgenomen.`);
+    controleerAantal(`kilometer ${soort}`, Math.round(km), Math.round(was), mag);
   }
-  for (const [plek, lon, lat, soort, hooguit] of PLEKKEN) if (!(INFRA.afstand(infra, soort, lon, lat) <= hooguit)) throw new Error(`Geen ${soort} gevonden bij ${plek}; niet overgenomen.`);
+  for (const [plek, lon, lat, soort, hooguit] of PLEKKEN) if (!(I.afstand(infra, soort, lon, lat) <= hooguit)) throw new Error(`Geen ${soort} gevonden bij ${plek}; niet overgenomen.`);
 }
 
 // --- 1. Wegen: Wegkenmerkendatabase van Rijkswaterstaat ---
@@ -127,7 +90,7 @@ async function wkdBestand(map) {
   if (!nieuwste) throw new Error("Geen snelhedenbestand gevonden op " + WKD);
   const url = WKD + nieuwste.split("-").reverse().join("-") + ".zip", zip = join(map, "wkd.zip");
   console.log("Ophalen:", url);
-  await pipeline(Readable.from(haal(url, 1500)), createWriteStream(zip));
+  await pipeline(Readable.from(haal(url, 1500, RUIM)), createWriteStream(zip));
   execFileSync("unzip", ["-joq", zip, "*.gpkg", "-d", map]);
   return join(map, (await readdir(map)).find((f) => f.endsWith(".gpkg")));
 }
@@ -171,7 +134,7 @@ function nieuwTenOpzichteVan(lijnen, bekend) {
     for (let x = Math.floor((Math.min(a[0], b[0]) - 15) / C); x <= (Math.max(a[0], b[0]) + 15) / C; x++)
       for (let y = Math.floor((Math.min(a[1], b[1]) - 15) / C); y <= (Math.max(a[1], b[1]) + 15) / C; y++) { const s = x + "," + y; vak.has(s) ? vak.get(s).push([a, b]) : vak.set(s, [[a, b]]); }
   }
-  const dichtbij = (p) => vak.get(Math.floor(p[0] / C) + "," + Math.floor(p[1] / C))?.some(([a, b]) => totStuk(p, a, b) <= 15);
+  const dichtbij = (p) => vak.get(Math.floor(p[0] / C) + "," + Math.floor(p[1] / C))?.some(([a, b]) => totStuk(...p, ...a, ...b) <= 15);
   return lijnen.filter((l) => l.some((p, i) => !dichtbij(p) || (i && !dichtbij([(p[0] + l[i - 1][0]) / 2, (p[1] + l[i - 1][1]) / 2]))));
 }
 
@@ -200,23 +163,18 @@ if (import.meta.main) {
     };
     const lijnen = {};
     for (const [soort, [tol, ruw]] of Object.entries(soorten)) {
-      let km = 0, punten = 0, px = 0, py = 0;
+      let px = 0, py = 0;
       // Hele getallen van 0,00001 graad (ongeveer 1 m), elk als verschil met het vorige punt.
-      lijnen[soort] = ruw.map((l) => vereenvoudig(l, tol)).map((l) => l.flatMap(([mx, my], i) => {
-        if (i) km += Math.hypot(mx - l[i - 1][0], my - l[i - 1][1]) / 1000;
-        const x = Math.round((mx / KX) * 1e5), y = Math.round((my / KY) * 1e5), d = [x - px, y - py];
-        px = x; py = y; punten++;
+      lijnen[soort] = ruw.map((l) => naarGraden(vereenvoudig(l, tol)).flatMap(([lon, lat]) => {
+        const x = Math.round(lon * 1e5), y = Math.round(lat * 1e5), d = [x - px, y - py];
+        px = x; py = y;
         return d;
       }));
-      console.log(`${soort}: ${ruw.length} lijnen, ${punten} punten, ${Math.round(km)} km`);
+      console.log(`${soort}: ${ruw.length} lijnen`);
     }
-    const meta = { wegen: wegen.peildatum, osm: osmStand, licentie: "Bevat OpenStreetMap-gegevens (ODbL 1.0) en de Wegkenmerkendatabase van Rijkswaterstaat" };
-    let vorig = null;
-    try { vorig = JSON.parse((await readFile(DOEL, "utf8")).replace(/^window\.\w+=/, "").replace(/;\s*$/, "")); } catch (e) { if (e.code !== "ENOENT") throw e; }
-    controleer({ meta, lijnen }, vorig, { minderMag: process.argv.includes("--minder-mag") });
-    const inhoud = `window.INFRADATA=${JSON.stringify({ meta, lijnen })};\n`;
-    await writeFile(DOEL + ".tmp", inhoud);
-    await rename(DOEL + ".tmp", DOEL);
-    console.log(`Opgeslagen: ${Math.round(inhoud.length / 1024)} KB, ingepakt ${Math.round(gzipSync(inhoud).length / 1024)} KB.`);
+    const data = { meta: { wegen: wegen.peildatum, osm: osmStand, licentie: "Bevat OpenStreetMap-gegevens (ODbL 1.0) en de Wegkenmerkendatabase van Rijkswaterstaat" }, lijnen };
+    controleer(data, await leesJson(DOEL));
+    await bewaar(DOEL, data);
+    console.log("Opgeslagen: " + DOEL);
   } finally { await rm(tijdelijk, { recursive: true, force: true }); }
 }

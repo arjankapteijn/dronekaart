@@ -9,7 +9,7 @@ import { gzipSync } from "node:zlib";
 
 const WORTEL = join(import.meta.dirname, ".."), PUBLIC = join(WORTEL, "public"), DATA = process.env.DATA_DIR;
 const DAG = 86_400_000, UUR = 3_600_000;
-const TYPE = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const TYPE = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 const HEADERS = {
   "Cache-Control": "no-cache",
   "X-Content-Type-Options": "nosniff",
@@ -37,7 +37,7 @@ function ververs() {
   kind.on("error", (e) => console.error("Verversen start niet:", e.message));
   kind.on("close", async (code) => {
     let goed = code === 0;
-    if (goed) try { for (const n of ["zones.js", "natuur.js"]) laad("/data/" + n, await readFile(join(DATA, n))); } catch (e) { goed = false; console.error(e.message); }
+    if (goed) try { for (const n of ["zones.json", "natuur.json"]) laad("/data/" + n, await readFile(join(DATA, n))); } catch (e) { goed = false; console.error(e.message); }
     if (!goed) console.error("Zones verversen mislukt; nieuwe poging over een uur.");
     setTimeout(ververs, goed ? DAG : UUR).unref();
   });

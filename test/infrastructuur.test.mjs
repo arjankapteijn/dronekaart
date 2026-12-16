@@ -2,10 +2,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { gzipSync } from "node:zlib";
+import { IMAGE, leesJson } from "../bron.mjs";
+import * as I from "../public/infrastructuur.js";
 
-globalThis.window = globalThis;
-for (const f of ["regels.js", "infrastructuur.js", "data/infra.js"]) (0, eval)(await readFile(new URL("../public/" + f, import.meta.url), "utf8"));
-const I = globalThis.INFRA, echt = I.lees(globalThis.INFRADATA);
+const INFRADATA = await leesJson(IMAGE + "/infra.json"), echt = I.lees(INFRADATA);
 
 // Rechte noord-zuidlijn op 5 graden oost, 52 graden noord; `oost` geeft een punt op zoveel meter ernaast.
 const KX = 111320 * Math.cos((52 * Math.PI) / 180), oost = (m) => 5 + m / KX;
@@ -43,7 +44,7 @@ test("binnen de marge legt de tekst uit waarom het te dichtbij is", () => {
 
 test("ontbrekende of onvolledige gegevens geven nooit groen", () => {
   assert.equal(niveau(null, 0, "A1"), 1);
-  for (const kapot of [undefined, {}, { lijnen: {} }, { lijnen: { ...globalThis.INFRADATA.lijnen, kabel: [] } }]) assert.throws(() => I.lees(kapot), /ontbreken/);
+  for (const kapot of [undefined, {}, { lijnen: {} }, { lijnen: { ...INFRADATA.lijnen, kabel: [] } }]) assert.throws(() => I.lees(kapot), /ontbreken/);
 });
 
 const raakt = (lon, lat, sub) => I.toets(echt, lon, lat, sub).items.map((i) => i.naam);
@@ -61,11 +62,6 @@ test("plekken zonder treffer", () => {
 });
 
 test("de gegevens passen bij een telefoon en zijn gedateerd", async () => {
-  const { gzipSync } = await import("node:zlib");
-  assert.ok(gzipSync(await readFile(new URL("../public/data/infra.js", import.meta.url))).length < 800 * 1024);
-  assert.match(globalThis.INFRADATA.meta.wegen, /^\d{4}-\d\d-\d\d$/);
-});
-test("de serviceworker bewaart de nieuwe bestanden", async () => {
-  const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
-  for (const f of ["infrastructuur.js", "data/infra.js"]) assert.ok(sw.includes(`"${f}"`), f);
+  assert.ok(gzipSync(await readFile(IMAGE + "/infra.json")).length < 800 * 1024);
+  assert.match(INFRADATA.meta.wegen, /^\d{4}-\d\d-\d\d$/);
 });

@@ -5,6 +5,12 @@ async function zoek(page, plaats) {
   await page.locator("#plaats").fill(plaats);
   await page.locator("#plaats").press("Enter");
 }
+// De echte zones, met een andere ophaaldatum.
+const zonesVan = (context, opgehaald) => context.route("**/data/zones.json", async (route) => {
+  const r = await route.fetch(), zones = await r.json();
+  zones.meta.opgehaald = opgehaald();
+  await route.fulfill({ response: r, json: zones });
+});
 
 test("locatie toegestaan: oordeel op je eigen plek, weer op een afgerond punt", async ({ page, context, nep }) => {
   await staOp(context, PLEK.domplein);
@@ -26,10 +32,7 @@ test("locatie geweigerd: uitleg, en de kaart aantikken werkt nog", async ({ page
 
 test("zones van meer dan drie dagen oud: de app waarschuwt", async ({ page, context }) => {
   let dagen = 2;
-  await context.route("**/data/zones.js", async (route) => {
-    const r = await route.fetch(), opgehaald = new Date(NU.getTime() - dagen * 864e5).toISOString();
-    await route.fulfill({ response: r, body: (await r.text()).replace(/"opgehaald":"[^"]+"/, `"opgehaald":"${opgehaald}"`) });
-  });
+  await zonesVan(context, () => new Date(NU.getTime() - dagen * 864e5).toISOString());
   await page.goto("/");
   await expect(page.locator("#versie")).toContainText("opgehaald op");
   await expect(page.locator("#versie")).not.toContainText("verouderd");
@@ -84,6 +87,13 @@ test("zoeken: suggesties tijdens het typen, en de zoektekst gaat nergens heen", 
   await expect(page.locator("#treffers")).toContainText("Niets gevonden");
   expect(naarBuiten.filter((u) => /domp|voorbeeldstraat/i.test(u))).toEqual([]);
   expect(nep.verzoeken.filter((u) => u.hostname === "api.pdok.nl")).toEqual([]);
+});
+
+test("laden de zones niet, dan zegt de app dat", async ({ page, context, nep }) => {
+  nep.scriptfoutMag = true;
+  await context.route("**/data/zones.json", (route) => route.fulfill({ status: 503 }));
+  await page.goto("/");
+  await expect(page.locator("#oordeel")).toContainText("De dronezones laden lukt niet");
 });
 
 test("vlieghoogte aanpassen verandert het oordeel", async ({ page, context }) => {
@@ -219,14 +229,11 @@ test.describe("service worker", () => {
   test("online: nieuwe zones gaan voor de bewaarde", async ({ page, context }) => {
     await page.goto("/");
     await geinstalleerd(page);
-    const opgehaald = () => page.evaluate(() => window.ZONES.meta.opgehaald);
-    const nieuw = NU.toISOString();
-    expect(await opgehaald()).not.toBe(nieuw);
-    await context.route("**/data/zones.js", async (route) => {
-      const r = await route.fetch();
-      await route.fulfill({ response: r, body: (await r.text()).replace(/"opgehaald":"[^"]+"/, `"opgehaald":"${nieuw}"`) });
-    });
+    const versie = page.locator("#versie"), eergisteren = /opgehaald op 14\sdec/;
+    await expect(versie).toContainText("opgehaald op");
+    await expect(versie).not.toContainText(eergisteren);
+    await zonesVan(context, () => "2026-12-14T12:00:00Z");
     await page.reload();
-    expect(await opgehaald()).toBe(nieuw);
+    await expect(versie).toContainText(eergisteren);
   });
 });

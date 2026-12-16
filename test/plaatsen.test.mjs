@@ -1,11 +1,13 @@
 // De plaatsenlijst en het zoeken daarin. Alleen openbare plekken.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { IMAGE, leesJson } from "../bron.mjs";
+import { inVlak } from "../public/meetkunde.js";
+import { lees, zoek } from "../public/zoeken.js";
 import { controleer, maakLijst, midden } from "../update-plaatsen.mjs";
 
-const DATA = JSON.parse((await readFile(new URL("../public/data/plaatsen.js", import.meta.url), "utf8")).replace(/^window\.PLAATSEN=/, "").replace(/;\s*$/, ""));
-const lijst = ZOEKEN.lees(DATA), eerste = (q) => { const [p] = ZOEKEN.zoek(lijst, q); return p && `${p.naam}, ${p.bij}`; };
+const DATA = await leesJson(IMAGE + "/plaatsen.json");
+const lijst = lees(DATA), eerste = (q) => { const [p] = zoek(lijst, q); return p && `${p.naam}, ${p.bij}`; };
 
 test("de lijst in het image komt door de controle", () => controleer(DATA, DATA));
 test("een kortere of verschoven lijst wordt geweigerd", () => {
@@ -19,12 +21,12 @@ test("zoeken: hoofdletters, accenten, oude en Friese namen, begin van een naam",
 });
 test("zoeken: wijk met de plaats erbij, en plaatsen met dezelfde naam", () => {
   assert.equal(eerste("boswijk lelystad"), "Boswijk, Lelystad");
-  assert.ok(ZOEKEN.zoek(lijst, "Hengelo").filter((p) => p.naam === "Hengelo").length >= 2);
-  assert.deepEqual(ZOEKEN.zoek(lijst, "  "), []); assert.deepEqual(ZOEKEN.zoek(lijst, "xqzzy"), []);
+  assert.ok(zoek(lijst, "Hengelo").filter((p) => p.naam === "Hengelo").length >= 2);
+  assert.deepEqual(zoek(lijst, "  "), []); assert.deepEqual(zoek(lijst, "xqzzy"), []);
 });
 test("het punt ligt altijd in de bebouwing, ook bij een hoefijzer", () => {
   const u = [[[5, 52], [5.09, 52], [5.09, 52.09], [5.06, 52.09], [5.06, 52.03], [5.03, 52.03], [5.03, 52.09], [5, 52.09], [5, 52]]];
-  assert.ok(REGELS.inVlak(...midden([u]), u));
+  assert.ok(inVlak(...midden([u]), u));
 });
 test("een woonkern gaat voor het bedrijventerrein met dezelfde naam", () => {
   const vak = (x) => ({ type: "Polygon", coordinates: [[[x, 52], [x + 0.01, 52], [x + 0.01, 52.01], [x, 52.01], [x, 52]]] });

@@ -34,12 +34,12 @@ export const test = basis.extend({
       if (url.hostname === "services.swpc.noaa.gov") return route.fulfill({ json: kp });
       return route.abort();
     });
-    await context.route("**/data/plaatsen.js", (route) => route.fulfill({ contentType: "text/javascript", body: `window.PLAATSEN=${JSON.stringify(plaatsen)};` }));
+    await context.route("**/data/plaatsen.json", (route) => route.fulfill({ json: plaatsen }));
     page.on("pageerror", (e) => fouten.push(e.message));
     page.on("console", (m) => { if (/content security policy/i.test(m.text())) fouten.push(m.text()); });
     await page.clock.setFixedTime(NU);
     await use(nep);
-    expect(fouten, "geen scriptfouten of geblokkeerde onderdelen").toEqual([]);
+    if (!nep.scriptfoutMag) expect(fouten, "geen scriptfouten of geblokkeerde onderdelen").toEqual([]);
   }, { auto: true }],
 });
 

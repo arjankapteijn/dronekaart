@@ -37,7 +37,7 @@ Webapp die laat zien of je op een plek in Nederland met je drone mag vliegen (op
 **Software**
 - **Kaartbibliotheek**: [Leaflet 1.9.4](https://leafletjs.com/), [BSD 2-Clause](public/vendor/leaflet/LICENSE)
 
-`public/data/infra.js` bevat gegevens van OpenStreetMap en valt daarom onder de ODbL. Verander je de bron of verspreid je een bewerking, houd dan de naamsvermelding en deze licentie aan.
+`public/data/infra.json` bevat gegevens van OpenStreetMap en valt daarom onder de ODbL. Verander je de bron of verspreid je een bewerking, houd dan de naamsvermelding en deze licentie aan.
 
 De grenzen voor 'Let op' (70% van de windlimiet, minder dan 5 km zicht) zijn eigen keuzes en komen niet uit een bron. Dat geldt ook voor de marge van 6 tot 25 m boven op de afstand tot wegen, spoor en hoogspanning, en voor 'let op' bij een tramlijn.
 
@@ -70,7 +70,9 @@ Deze site en deze drie diensten zien je IP-adres.
 Elke push naar `main` bouwt een nieuw image op `ghcr.io`, als de tests slagen.
 
 ## Ontwikkelen
-`npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. `npm run infra` ververst wegen, spoor en hoogspanning (download van ruim 300 MB, niet in de dagelijkse verversing; doe dit een paar keer per jaar en werk dan de peildata hierboven bij). `npm run plaatsen` ververst de lijst voor het zoekveld (download van ongeveer 150 MB; een keer per jaar is genoeg). De scripts weigeren verdachte gegevens en laten dan de vorige goede versie staan. Weigert een script omdat er echt veel minder gebieden of lijnen zijn, controleer dat dan bij de bron en gebruik `npm run zones -- --minder-mag`, `npm run infra -- --minder-mag` of `npm run plaatsen -- --minder-mag`. Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`.
+`npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. `npm run infra` ververst wegen, spoor en hoogspanning (download van ruim 300 MB, niet in de dagelijkse verversing; doe dit een paar keer per jaar en werk dan de peildata hierboven bij). `npm run plaatsen` ververst de lijst voor het zoekveld (download van ongeveer 150 MB; een keer per jaar is genoeg). De scripts weigeren verdachte gegevens en laten dan de vorige goede versie staan. Weigert een script omdat er echt veel minder gebieden of lijnen zijn, controleer dat dan bij de bron en gebruik `npm run zones -- --minder-mag`, `npm run infra -- --minder-mag` of `npm run plaatsen -- --minder-mag`. Wat de scripts delen staat in `bron.mjs`.
+
+De app bestaat uit gewone JavaScript-modules en JSON-bestanden, zonder bouwstap. Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`, de meetkunde in `public/meetkunde.js` en de gegevens in `public/data/`.
 
 ## Testen
 - `npm test`: regels, zonedata, server en ophaalscript. Heeft geen installatie of internet nodig.
