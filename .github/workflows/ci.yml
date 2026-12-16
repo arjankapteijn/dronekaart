@@ -11,14 +11,13 @@ permissions:
 jobs:
   tests:
     uses: ./.github/workflows/tests.yml
-  # "build" is de verplichte controle op main. Een overgeslagen job telt op GitHub als
-  # geslaagd, dus draait deze altijd en faalt hij zelf als de tests niet slagen.
+  # 'build' is de verplichte controle op main. Een overgeslagen job telt daar als geslaagd,
+  # dus draait deze altijd en faalt hij zelf als de tests niet slagen.
   build:
     needs: tests
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - if: needs.tests.result != 'success'
-        run: exit 1
+      - run: test "${{ needs.tests.result }}" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build .
