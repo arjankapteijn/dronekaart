@@ -53,7 +53,8 @@ function toon() {
   $("a2rij").hidden = drone.klasse !== "C2";
   $("hoogteuit").textContent = `${hoogte} m`;
   $("dronefeit").textContent = zinnen(
-    drone.klasse && T.drone.feiten(T.drone.label(drone.klasse), gewicht, Math.round(drone.wind * 3.6)),
+    drone.klasse && T.drone.feiten(T.drone.label(drone.klasse), gewicht),
+    T.drone.wind(Math.round(drone.wind * 3.6)),
     T.drone.subcategorie(sub, T.drone.sub[sub]),
   );
   $("samenvatting").textContent = T.drone.samenvatting(naam, hoogte);

@@ -16,6 +16,10 @@ const WAARDEN = {
   stoot: "wind_gusts_10m",
 };
 const DRIE_UUR = 10_800;
+// Hoelang de app wacht, in milliseconden. De Kp-index is bijzaak en mag het weer niet ophouden.
+const WACHT_WEER = 15_000;
+const WACHT_KP = 5_000;
+const opties = (wacht) => ({ referrerPolicy: "no-referrer", signal: AbortSignal.timeout(wacht) });
 
 // Het zicht in het model springt per uur; neem daarom het laagste van dit uur en de buururen.
 function laagsteZicht(zicht = [], i) {
@@ -23,8 +27,8 @@ function laagsteZicht(zicht = [], i) {
   return buren.length ? Math.min(...buren) : NaN;
 }
 
-async function haalKp(opties) {
-  const blokken = await json(NOAA, opties);
+async function haalKp() {
+  const blokken = await json(NOAA, opties(WACHT_KP));
   return blokken.map((blok) => ({ van: Date.parse(`${blok.time_tag}Z`) / 1000, kp: Number(blok.kp) }));
 }
 
@@ -40,10 +44,9 @@ export async function haalWeer({ lat, lon }) {
     forecast_hours: 36,
     hourly: Object.values(WAARDEN).join(),
   });
-  const opties = { referrerPolicy: "no-referrer", signal: AbortSignal.timeout(15_000) };
   const [weer, kp] = await Promise.all([
-    json(`${OPEN_METEO}?${vraag}`, opties),
-    haalKp(opties).catch(() => []), // zonder Kp-index blijft het weer bruikbaar
+    json(`${OPEN_METEO}?${vraag}`, opties(WACHT_WEER)),
+    haalKp().catch(() => []), // zonder Kp-index blijft het weer bruikbaar
   ]);
   const perUur = weer.hourly;
   if (!perUur?.time?.length) throw new Error("Het weerbericht is leeg");

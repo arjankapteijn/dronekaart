@@ -34,7 +34,8 @@
       <button type="button" id="hier"><svg viewBox="0 0 24 24" class="i" aria-hidden="true"><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /><circle cx="12" cy="12" r="6"/></svg>Mijn locatie</button>
     </div>
     <ul id="treffers" aria-live="polite"></ul>
-    <p id="melding" role="status" hidden></p>
+    <p id="melding" class="melding" role="status" hidden></p>
+    <p id="kaartfout" class="melding" role="status" hidden>De achtergrond van de kaart laadt niet. De zones staan er wel.</p>
     <div id="kaart" aria-label="Kaart met zones"></div>
     <details id="legenda">
       <summary>Legenda</summary>
@@ -59,10 +60,10 @@
         <label for="drone">Drone</label>
         <select id="drone"></select>
         <div id="eigen" hidden>
-          <label>Max. wind (m/s)<input id="e-wind" type="number" min="1" max="30" step="0.1" value="10"></label>
-          <label>Min. °C<input id="e-tmin" type="number" min="-30" max="20" value="0"></label>
-          <label>Max. °C<input id="e-tmax" type="number" min="20" max="60" value="40"></label>
           <label>Subcategorie<select id="e-sub"><option>A1</option><option>A2</option><option selected>A3</option></select></label>
+          <label>Max. wind (m/s)<input id="e-wind" type="number" min="1" max="30" step="0.1" value="10"></label>
+          <label>Min. temp. (°C)<input id="e-tmin" type="number" min="-30" max="20" value="0"></label>
+          <label>Max. temp. (°C)<input id="e-tmax" type="number" min="20" max="60" value="40"></label>
         </div>
         <label id="a2rij" class="vink" hidden><input id="a2" type="checkbox"> Ik heb het A2-vaardigheidsbewijs</label>
         <p id="dronefeit" class="stil"></p>

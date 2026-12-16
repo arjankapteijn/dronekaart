@@ -191,7 +191,7 @@ summary {
 #hier,
 #treffers,
 #legenda,
-#melding,
+.melding,
 #kaart .leaflet-bar {
   border: 0;
   border-radius: var(--rond);
@@ -227,11 +227,11 @@ summary {
 }
 #treffers,
 #legenda,
-#melding {
+.melding {
   max-width: 24rem;
   overflow-y: auto;
 }
-#kaartvak > :is(#treffers, #melding, #legenda[open]) {
+#kaartvak > :is(#treffers, .melding, #legenda[open]) {
   flex: 0 1 auto;
   min-height: 0;
 }
@@ -262,13 +262,18 @@ summary {
 #treffers:not(:empty) ~ #kaart .leaflet-control-zoom {
   visibility: hidden;
 }
+/* Eén melding tegelijk: over de achtergrond pas als er niets belangrijkers staat. */
+.melding:not([hidden]) ~ #kaartfout,
+#treffers:not(:empty) ~ #kaartfout {
+  display: none;
+}
 /* Rechts blijft ruimte voor de zoomknoppen. */
-#melding,
+.melding,
 #legenda {
   margin-right: 56px;
   padding: 0 12px;
 }
-#melding {
+.melding {
   padding-block: 8px;
   background: var(--inkt);
   color: #fff;
@@ -453,6 +458,7 @@ table {
 }
 #eigen {
   display: grid;
+  align-items: end;
   grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
   gap: 12px;
 }

@@ -57,4 +57,5 @@ export function startZoekveld(bijKeuze) {
     e.preventDefault();
     toonTreffers();
   };
+  if (veld.value) toonTreffers(); // er is al getypt terwijl de app nog laadde
 }

@@ -44,11 +44,17 @@ const plaatsen = {
   ]),
 };
 
+// Een leeg plaatje van 1 bij 1 als achtergrond van de kaart.
+const TEGEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  "base64",
+);
+
 export const test = basis.extend({
   // Elke test krijgt `nep`: pas de antwoorden aan en lees terug wat er naar buiten ging.
   nep: [
     async ({ context, page }, use) => {
-      const nep = { offline: false, weerLukt: true, stoot: 15, begin: NU, verzoeken: [] },
+      const nep = { offline: false, weerLukt: true, stoot: 15, begin: NU, verzoeken: [], storing: {} },
         fouten = [];
       await context.route(
         (url) => url.hostname !== "127.0.0.1",
@@ -56,6 +62,8 @@ export const test = basis.extend({
           const url = new URL(route.request().url());
           if (nep.offline) return route.abort("internetdisconnected");
           nep.verzoeken.push(url);
+          if (nep.storing[url.hostname]) return nep.storing[url.hostname](route);
+          if (url.hostname === "service.pdok.nl") return route.fulfill({ contentType: "image/png", body: TEGEL });
           if (url.hostname === "api.open-meteo.com")
             return nep.weerLukt ? route.fulfill({ json: weer(nep) }) : route.fulfill({ status: 503 });
           if (url.hostname === "services.swpc.noaa.gov") return route.fulfill({ json: kp });

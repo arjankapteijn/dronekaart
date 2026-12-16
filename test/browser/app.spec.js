@@ -363,7 +363,7 @@ test("instellingen blijven bewaard na herladen, ook die van een eigen drone", as
   await page.reload();
   for (const [veld, waarde] of Object.entries({ ...zet, "#drone": "eigen", "#e-sub": "A1" }))
     await expect(page.locator(veld)).toHaveValue(waarde);
-  await expect(page.locator("#dronefeit")).toContainText("A1");
+  await expect(page.locator("#dronefeit")).toHaveText(/Wind tot 45\skm\/u\. Subcategorie A1/);
 });
 
 test("bewaarde instellingen: oude vorm werkt, onmogelijke waarden worden de standaard", async ({ page }) => {

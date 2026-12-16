@@ -142,4 +142,9 @@ laadLijnen();
 
 setInterval(houdActueel, 60_000);
 document.addEventListener("visibilitychange", houdActueel);
+// Is er weer verbinding, haal dan alsnog op wat eerder mislukte.
+addEventListener("online", () => {
+  laadLijnen();
+  if (weerfout) ververs();
+});
 if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});

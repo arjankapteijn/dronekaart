@@ -31,7 +31,8 @@ export default {
     eigen: "Andere drone (zelf invullen)",
     label: (klasse) => (klasse === "geen" ? "Zonder Cx-label" : `${klasse}-label`),
     onder: "onder",
-    feiten: (label, gewicht, wind) => `${label}, ${gewicht}, wind tot ${wind} km/u.`,
+    feiten: (label, gewicht) => `${label}, ${gewicht}.`,
+    wind: (kmu) => `Wind tot ${kmu} km/u.`,
     subcategorie: (sub, uitleg) => `Subcategorie ${sub}: ${uitleg}.`,
     sub: {
       A1: "vlieg niet boven mensenmenigten",
@@ -131,7 +132,8 @@ export default {
     zichtGrens: "vanaf 5 km",
     zonnestorm: "Zonnestorm (Kp)",
     kpGrens: "Kp onder 5",
-    uitleg: "Hoger zijn windstoten vaak sterker. 'Let op' begint bij 70% van de windlimiet.",
+    uitleg:
+      "Tussen huizen en bomen voel je minder wind. Hoger waait het harder. 'Let op' begint bij 70% van de windlimiet.",
     bron: "Bron: ",
   },
   licht: {
