@@ -211,14 +211,14 @@ for (const width of [320, 390]) test(`tekst op 200% past op ${width} px: niets s
   await past();
 });
 
-for (const width of [320, 390, 834, 1440]) test(`'Mijn locatie' staat naast het zoekveld en niets overlapt op ${width} px`, async ({ page, context }) => {
+for (const width of [320, 390, 768, 834, 1440]) test(`'Mijn locatie' staat naast het zoekveld en niets overlapt op ${width} px`, async ({ page, context }) => {
   await page.setViewportSize({ width, height: 700 });
   await page.goto("/");
   const hier = page.getByRole("button", { name: "Mijn locatie" }), treffers = page.locator("#treffers"), melding = page.locator("#melding");
   const vak = (wat) => wat.boundingBox();
   // Alles wat los op de kaart ligt; onzichtbare onderdelen tellen niet mee.
   const overlap = () => page.evaluate(() => {
-    const v = ["#plaats", "#zoek button", "#hier", "#treffers", "#melding", "#legenda", ".leaflet-control-zoom"].map((q) => [q, document.querySelector(q)])
+    const v = ["#plaats", "#hier", "#treffers", "#melding", "#legenda", ".leaflet-control-zoom"].map((q) => [q, document.querySelector(q)])
       .filter(([, e]) => e.offsetHeight && getComputedStyle(e).visibility !== "hidden").map(([q, e]) => [q, e.getBoundingClientRect()]);
     return v.flatMap(([p, a], i) => v.slice(i + 1).filter(([, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(([q]) => `${p} over ${q}`));
   });

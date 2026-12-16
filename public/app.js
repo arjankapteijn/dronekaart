@@ -113,7 +113,7 @@ function kies(lat, lon, zoom, marge = 0) {
   pin ??= L.marker([lat, lon], { icon: L.divIcon({ className: "pin", iconSize: [22, 22] }), interactive: false, keyboard: false }).addTo(kaart);
   pin.setLatLng([lat, lon]);
   if (zoom) kaart.setView([lat, lon], zoom);
-  $("plaats").value = ""; $("treffers").replaceChildren(); document.body.className = "gekozen";
+  $("plaats").value = ""; $("treffers").replaceChildren(); $("titel").className = "sr";
   uren = null; weerfout = ""; uur = 0; laadInfra(); toon(); haalWeer();
   scrollTo(0, 0); $("paneel").scrollTop = 0;
 }
@@ -279,6 +279,6 @@ function toonVersie() {
   $("versie").textContent = vast(`Zones van ${datum(meta.uitgegeven)}, opgehaald op ${datum(meta.opgehaald)}.${oud ? " Mogelijk verouderd: gebruik GoDrone." : ""}`);
   $("versie").classList.toggle("oud", oud);
 }
-// Op een breed scherm is er ruimte om alles open te tonen.
-if (matchMedia("(min-width:801px)").matches) $("legenda").open = $("instelvak").open = true;
+// Op een groot scherm is er ruimte om alles open te tonen.
+if (matchMedia("(min-width:48em) and (min-height:40em)").matches) $("legenda").open = $("instelvak").open = true;
 toonVersie(); toonInstellingen(); tekenZones(); laadInfra();
