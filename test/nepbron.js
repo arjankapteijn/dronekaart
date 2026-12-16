@@ -6,6 +6,9 @@ globalThis.fetch = async (url, opties = {}) => {
   if (!deel) throw new Error("Geen nepantwoord voor " + url);
   const { status = 200, body, naar } = antwoorden[deel];
   // Net als de echte fetch: een doorverwijzing volgen, tenzij de aanroeper dat verbiedt.
-  if (naar) { if (opties.redirect === "error") throw new TypeError("doorverwijzing geweigerd"); return fetch(naar, opties); }
+  if (naar) {
+    if (opties.redirect === "error") throw new TypeError("doorverwijzing geweigerd");
+    return fetch(naar, opties);
+  }
   return new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
 };

@@ -73,21 +73,28 @@ Je hebt Node.js 24 nodig. De app heeft geen bouwstap.
 | Opdracht | Wat de opdracht doet |
 |---|---|
 | `npm start` | Start de app op poort 8080. |
+| `npm run lint` | Controleert de code met ESLint en Prettier. Voer eerst `npm ci` uit. |
+| `npm run format` | Maakt de code netjes op. |
 | `npm test` | Test de regels, de server en de scripts. |
 | `npm run test:browser` | Test de app in Chrome. Voer eerst `npm ci` uit. |
 | `npm run test:bron` | Test of de echte bronnen nog kloppen. Voer eerst `npm ci` uit. |
 
 | Bestand | Inhoud |
 |---|---|
-| `public/app.js` | Scherm en kaart |
+| `public/app.js` | Start de app en houdt de stand bij |
 | `public/teksten.js` | Teksten van de app |
+| `public/plek.js` | Alles wat op één plek geldt |
 | `public/regels.js` | Regels voor zones en weer |
 | `public/infrastructuur.js` | Afstanden tot wegen, spoor en hoogspanning |
 | `public/daglicht.js` | Begin en einde van het daglicht |
 | `public/drones.js` | Drones en hun limieten |
+| `public/weer.js` | Weer ophalen |
+| `public/kaart.js`, `oordeel.js` | Kaart, oordeel en uitleg tekenen |
+| `public/instellingen.js`, `zoekveld.js`, `locatie.js` | Bediening |
+| `public/scherm.js` | Hulpjes voor het scherm |
 | `public/data/` | Gegevens |
 | `server/server.js` | Webserver |
-| `bron.mjs` | Gedeelde code van de scripts |
+| `scripts/` | Scripts die gegevens ophalen |
 
 ### Nieuwe versie
 

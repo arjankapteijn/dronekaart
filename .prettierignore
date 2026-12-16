@@ -1,0 +1,7 @@
+public/vendor/
+public/data/
+public/index.html
+test/voorbeeld/
+*.md
+*.yml
+*.yaml

@@ -5,7 +5,9 @@ node_modules
 .DS_Store
 *.md
 test
-playwright.config.mjs
+playwright.config.js
+eslint.config.js
+.prettier*
 package-lock.json
 compose.yaml
 homelab
