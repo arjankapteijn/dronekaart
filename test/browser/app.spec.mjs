@@ -1,0 +1,139 @@
+import { expect, NU, PLEK, staOp, test, verwachtNiveau } from "./nep.mjs";
+
+const opnieuw = (page) => page.locator("#oordeel").getByRole("button", { name: /opnieuw/i });
+async function zoek(page, plaats) {
+  await page.locator("#plaats").fill(plaats);
+  await page.locator("#plaats").press("Enter");
+}
+
+test("locatie toegestaan: oordeel op je eigen plek, weer op een afgerond punt", async ({ page, context, nep }) => {
+  await staOp(context, PLEK.domplein);
+  await page.goto("/");
+  await verwachtNiveau(page, 0);
+  const { searchParams } = nep.verzoeken.find((u) => u.hostname === "api.open-meteo.com");
+  expect([searchParams.get("latitude"), searchParams.get("longitude")]).toEqual(["52.09", "5.12"]);
+});
+
+test("locatie geweigerd: uitleg, en de kaart aantikken werkt nog", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#hier").click();
+  await expect(page.locator("#hier")).toBeEnabled();
+  await expect(page.locator("#melding")).not.toBeEmpty();
+  await expect(page.locator("#oordeel")).not.toHaveAttribute("data-niveau");
+  await page.locator("#kaart").click();
+  await verwachtNiveau(page, /[012]/);
+});
+
+test("zones van meer dan drie dagen oud: de app waarschuwt", async ({ page, context }) => {
+  let dagen = 2;
+  await context.route("**/data/zones.js", async (route) => {
+    const r = await route.fetch(), opgehaald = new Date(NU.getTime() - dagen * 864e5).toISOString();
+    await route.fulfill({ response: r, body: (await r.text()).replace(/"opgehaald":"[^"]+"/, `"opgehaald":"${opgehaald}"`) });
+  });
+  await page.goto("/");
+  await expect(page.locator("#versie")).toContainText("opgehaald op");
+  await expect(page.locator("#versie")).not.toContainText("verouderd");
+  dagen = 4;
+  await page.reload();
+  await expect(page.locator("#versie")).toContainText("verouderd");
+});
+
+test("onnauwkeurige locatie: waarschuwt voor een zone binnen de foutmarge", async ({ page, context }) => {
+  await staOp(context, PLEK.deventer, 10);
+  await page.goto("/");
+  await verwachtNiveau(page, 0);
+  await staOp(context, PLEK.deventer, 500);
+  await page.reload();
+  await verwachtNiveau(page, 1);
+});
+
+test("zoeken op plaats: Schiphol is verboden, Domplein niet", async ({ page }) => {
+  await page.goto("/");
+  await zoek(page, "Schiphol");
+  await page.locator("#treffers").getByRole("button").click();
+  await verwachtNiveau(page, 2);
+  await zoek(page, "Domplein");
+  await page.locator("#treffers").getByRole("button").click();
+  await verwachtNiveau(page, 0);
+});
+
+test("zoeken: een postcode of huisnummer gaat niet naar buiten", async ({ page, nep }) => {
+  await page.goto("/");
+  await zoek(page, "Domplein 29");
+  await expect(page.locator("#treffers")).not.toBeEmpty();
+  expect(nep.verzoeken.filter((u) => u.pathname.includes("/locatieserver/"))).toEqual([]);
+});
+
+test("vlieghoogte aanpassen verandert het oordeel", async ({ page, context }) => {
+  await staOp(context, PLEK.dwingeloo);
+  await page.goto("/");
+  await verwachtNiveau(page, 2);
+  await page.locator("#hoogte").fill("30");
+  await verwachtNiveau(page, 1);
+});
+
+test("te harde windstoten: niet vliegen, ook zonder zone", async ({ page, context, nep }) => {
+  nep.stoot = 60;
+  await staOp(context, PLEK.domplein);
+  await page.goto("/");
+  await verwachtNiveau(page, 2);
+});
+
+test("weer mislukt: nooit groen, en opnieuw proberen werkt", async ({ page, context, nep }) => {
+  nep.weerLukt = false;
+  await staOp(context, PLEK.domplein);
+  await page.goto("/");
+  await expect(opnieuw(page)).toBeVisible();
+  await verwachtNiveau(page, 1);
+  nep.weerLukt = true;
+  await opnieuw(page).click();
+  await verwachtNiveau(page, 0);
+});
+
+for (const width of [320, 390])
+  test(`telefoon van ${width} px: geen horizontale scroll, oordeel in beeld`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    const breedte = () => page.evaluate(() => document.documentElement.scrollWidth);
+    await page.goto("/");
+    expect(await breedte()).toBeLessThanOrEqual(width);
+    await zoek(page, "Schiphol");
+    await page.locator("#treffers").getByRole("button").click();
+    await verwachtNiveau(page, 2);
+    await expect(page.locator("#uren")).toBeAttached();
+    await expect(page.locator("#oordeel")).toBeInViewport();
+    expect(await breedte()).toBeLessThanOrEqual(width);
+  });
+
+test.describe("service worker", () => {
+  test.use({ serviceWorkers: "allow" });
+  const geinstalleerd = (page) => page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
+
+  test("offline: de zones werken, zonder weer nooit groen", async ({ page, context, nep }) => {
+    await staOp(context, PLEK.schiphol);
+    await page.goto("/");
+    await geinstalleerd(page);
+    nep.offline = true;
+    await context.setOffline(true);
+    expect(await page.evaluate(() => fetch("/healthz").then(() => "bereikbaar", () => "offline"))).toBe("offline");
+    await page.reload();
+    await verwachtNiveau(page, 2);
+    await staOp(context, PLEK.domplein);
+    await page.reload();
+    await expect(opnieuw(page)).toBeVisible();
+    await verwachtNiveau(page, 1);
+  });
+
+  test("online: nieuwe zones gaan voor de bewaarde", async ({ page, context }) => {
+    await page.goto("/");
+    await geinstalleerd(page);
+    const opgehaald = () => page.evaluate(() => window.ZONES.meta.opgehaald);
+    const nieuw = NU.toISOString();
+    expect(await opgehaald()).not.toBe(nieuw);
+    await context.route("**/data/zones.js", async (route) => {
+      const r = await route.fetch();
+      await route.fulfill({ response: r, body: (await r.text()).replace(/"opgehaald":"[^"]+"/, `"opgehaald":"${nieuw}"`) });
+    });
+    await page.reload();
+    expect(await opgehaald()).toBe(nieuw);
+  });
+});

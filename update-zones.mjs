@@ -1,18 +1,28 @@
 // Haalt de officiële dronezones, Natura 2000-gebieden en de landsgrens op.
 // Gebruik: node update-zones.mjs (schrijft naar public/data, of naar DATA_DIR)
-import { rename, writeFile } from "node:fs/promises";
+// Verdachte gegevens worden geweigerd: dan blijft de vorige goede versie staan.
+// Bevat de bron echt veel minder gebieden? Controleer dat zelf en draai met --minder-mag.
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import "./public/regels.js";
 
-const MAP = process.env.DATA_DIR || join(import.meta.dirname, "public/data");
+const IMAGE = join(import.meta.dirname, "public/data"), MAP = process.env.DATA_DIR || IMAGE;
 
 const PAGINA = "https://www.luchtvaartindetoekomst.nl/onderwerpen/o/onbemande-luchtvaart";
 const NATURA = "https://api.pdok.nl/rvo/natura2000/ogc/v1/collections/natura2000/items?f=json&limit=1000";
 const GRENS = "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/landgebied/items?f=json&limit=10";
 
-const haal = async (url) => {
-  const r = await fetch(url, { signal: AbortSignal.timeout(120000) });
+// Volgt geen doorverwijzingen: anders bepaalt een andere host alsnog de zones.
+const haal = async (url, maxMB) => {
+  const r = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(120000) });
   if (!r.ok) throw new Error(`${r.status} bij ${url}`);
-  return r;
+  const lezer = new TextDecoder();
+  let inhoud = "", bytes = 0;
+  for await (const deel of r.body) {
+    if ((bytes += deel.length) > maxMB * 1e6) throw new Error(`Antwoord te groot (meer dan ${maxMB} MB) bij ${url}`);
+    inhoud += lezer.decode(deel, { stream: true });
+  }
+  return inhoud + lezer.decode();
 };
 // Eerst naar een tijdelijk bestand, zodat bezoekers nooit een half bestand krijgen.
 const bewaar = async (naam, inhoud) => {
@@ -22,6 +32,19 @@ const bewaar = async (naam, inhoud) => {
 };
 const tekst = (v) => (Array.isArray(v) ? (v.find((x) => x.lang?.startsWith("nl")) ?? v[0])?.text : v) ?? "";
 const rond = (n) => Math.round(n * 1e5) / 1e5;
+
+// Ruim om Nederland en de Noordzee. Vangt ook omgewisselde lengte- en breedtegraden.
+const controleerPunt = ([x, y], wat) => {
+  if (!(Number.isFinite(x) && Number.isFinite(y) && x >= 2 && x <= 8 && y >= 50 && y <= 56)) throw new Error(`Coördinaat buiten Nederland bij ${wat}: ${x}, ${y}`);
+};
+// De vorige goede versie, of anders die uit het image.
+async function vorige(naam) {
+  for (const map of [MAP, IMAGE]) try { return JSON.parse((await readFile(join(map, naam), "utf8")).replace(/^window\.\w+=/, "").replace(/;\s*$/, "")); } catch {}
+  return {};
+}
+function controleerAantal(wat, nu, eerder) {
+  if (nu < (eerder ?? 0) * 0.9 && !process.argv.includes("--minder-mag")) throw new Error(`Veel minder ${wat} dan in de vorige versie (${nu} in plaats van ${eerder}); niet overgenomen.`);
+}
 
 // Douglas-Peucker; tolerantie in meters.
 function vereenvoudig(ring, tol) {
@@ -53,37 +76,59 @@ const veelhoeken = (g, tol) =>
     .filter((poly) => poly[0].length >= 4);
 
 // 1. Zones: zoek de actuele link op de pagina van het ministerie.
-const html = await (await haal(PAGINA)).text();
-const link = [...html.matchAll(/<a [^>]*href="([^"]*downloadfile[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)]
-  .find((m) => /json/i.test(m[2]))?.[1].replaceAll("&amp;", "&");
+// In stukken per link, zodat een vreemde pagina het zoeken niet kan laten vastlopen.
+const link = (await haal(PAGINA, 2)).split(/<a(?=\s)/i).slice(1).map((s) => {
+  const open = s.indexOf(">"), dicht = s.search(/<\/a>/i);
+  return { href: s.slice(0, open).match(/\shref="([^"]*)"/i)?.[1] ?? "", tekst: s.slice(open + 1, dicht) };
+}).find((a) => a.href.includes("downloadfile") && /json/i.test(a.tekst))?.href.replaceAll("&amp;", "&");
 if (!link) throw new Error("Geen JSON-link gevonden; controleer de pagina van het ministerie: " + PAGINA);
-if (!/(^|\.)nieuwsienw\.nl$/.test(new URL(link).hostname)) throw new Error("Onverwachte downloadhost: " + link);
-const bron = await (await haal(link)).json();
+const { protocol, hostname } = new URL(link);
+if (protocol !== "https:" || !/(^|\.)nieuwsienw\.nl$/.test(hostname)) throw new Error("Onverwachte downloadhost of geen https: " + link);
+const bron = JSON.parse(await haal(link, 20));
 if (!(bron.features?.length > 500)) throw new Error("Onverwacht weinig zones; bestand niet overgenomen.");
+// Zonder deze datums start de app niet en kan die niet waarschuwen voor verouderde zones.
+if (![bron.metadata?.issued, bron.metadata?.validFrom, bron.metadata?.validTo].every(Date.parse)) throw new Error("Uitgifte-, ingangs- of einddatum ontbreekt in het zonebestand.");
+if (Date.parse(bron.metadata.validFrom) > Date.now()) throw new Error(`Het zonebestand geldt pas vanaf ${bron.metadata.validFrom}; de vorige zones blijven staan.`);
 
 const zones = bron.features.map(({ properties: p, geometry: g }) => {
-  const l = g.layer, m = l.uom === "ft" ? 0.3048 : 1;
+  const l = g.layer, m = { m: 1, ft: 0.3048 }[l?.uom];
+  if (!m || !Number.isFinite(l.lower) || !Number.isFinite(l.upper)) throw new Error("Onbekende hoogte of eenheid bij " + p.identifier);
   const z = {
-    id: p.identifier, naam: tekst(p.name).replace(/\s+/g, " ").trim(), regel: tekst(p.message).trim(),
+    id: p.identifier, naam: tekst(p.name).replace(/\s+/g, " ").trim() || "Naamloze zone", regel: tekst(p.message).trim(),
     type: p.type, conditie: p.restrictionConditions, reden: p.reason,
     onder: Math.round(l.lower * m), boven: Math.round(l.upper * m),
     tijden: (p.limitedApplicability ?? []).some((a) => a.schedule?.length),
   };
   if (g.type === "Point") {
-    if (!(g.extent?.radius > 0)) throw new Error("Cirkel zonder straal: " + z.id);
-    return { ...z, cirkel: [...g.coordinates.slice(0, 2), g.extent.radius] };
+    const straal = g.extent?.radius;
+    if (!(Number.isFinite(straal) && straal >= 50 && straal <= 50000)) throw new Error(`Cirkel zonder geloofwaardige straal in meters: ${z.id} (${straal})`);
+    controleerPunt(g.coordinates, z.id);
+    return { ...z, cirkel: [...g.coordinates.slice(0, 2), straal] };
   }
   if (g.type !== "Polygon") throw new Error(`Onbekende vorm ${g.type} bij ${z.id}`);
+  if (!g.coordinates.length || g.coordinates.some((r) => r.length < 4)) throw new Error("Vlak zonder geldige rand: " + z.id);
+  for (const r of g.coordinates) for (const punt of r) controleerPunt(punt, z.id);
   // Officiële zones worden niet vereenvoudigd.
   return { ...z, vlak: g.coordinates.map((r) => r.map(([x, y]) => [rond(x), rond(y)])) };
 });
 
+controleerAantal("zones", zones.length, (await vorige("zones.js")).zones?.length);
+// Op deze vliegvelden mag je nooit vrij vliegen. Klopt dat niet, dan klopt het bestand of de verwerking niet.
+for (const [plek, x, y] of [["Schiphol", 4.7612, 52.3095], ["Rotterdam", 4.44, 51.957], ["Eelde", 6.58, 53.125]]) {
+  const oordelen = zones.filter((z) => REGELS.raakt(z, x, y)).map((z) => REGELS.zone(z, { sub: "A1", hoogte: 120, datum: new Date() })).filter(Boolean);
+  if (REGELS.ergste(oordelen) !== 2) throw new Error(`Luchthaven ${plek} is niet verboden volgens dit bestand; niet overgenomen.`);
+}
+
 // 2. Natura 2000 en landsgrens, vereenvoudigd (circa 20 m) om de pagina licht te houden.
-const n2k = await (await haal(NATURA)).json();
+const n2k = JSON.parse(await haal(NATURA, 60));
 const natura = n2k.features.map((f) => ({ naam: f.properties.naam_n2k, vlakken: veelhoeken(f.geometry, 20) }));
-const land = await (await haal(GRENS)).json();
+const land = JSON.parse(await haal(GRENS, 20));
 const grens = land.features.flatMap((f) => veelhoeken(f.geometry, 20));
 if (!natura.length || !grens.length) throw new Error("Natuurgebieden of landsgrens ontbreken.");
+for (const { naam, vlakken } of [...natura, { naam: "landsgrens", vlakken: grens }]) for (const punt of vlakken.flat(2)) controleerPunt(punt, naam);
+const eerder = await vorige("natuur.js");
+controleerAantal("natuurgebieden", natura.length, eerder.natura?.length);
+controleerAantal("grensvlakken", grens.length, eerder.grens?.length);
 
 const meta = { opgehaald: new Date().toISOString(), uitgegeven: bron.metadata?.issued, geldigVan: bron.metadata?.validFrom, geldigTot: bron.metadata?.validTo, bron: PAGINA };
 await bewaar("zones.js", `window.ZONES=${JSON.stringify({ meta, zones })};\n`);

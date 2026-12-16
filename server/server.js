@@ -32,7 +32,8 @@ for (const f of await readdir(PUBLIC, { recursive: true, withFileTypes: true }))
   if (f.isFile()) { const p = join(f.parentPath, f.name); laad("/" + relative(PUBLIC, p), await readFile(p)); }
 
 function ververs() {
-  const kind = spawn(process.execPath, [join(WORTEL, "update-zones.mjs")], { stdio: "inherit", env: { PATH: process.env.PATH, DATA_DIR: DATA } });
+  // Na tien minuten stopt een vastgelopen poging; "close" plant dan gewoon de volgende.
+  const kind = spawn(process.execPath, [join(WORTEL, "update-zones.mjs")], { timeout: 600_000, stdio: "inherit", env: { PATH: process.env.PATH, DATA_DIR: DATA } });
   kind.on("error", (e) => console.error("Verversen start niet:", e.message));
   kind.on("close", async (code) => {
     let goed = code === 0;

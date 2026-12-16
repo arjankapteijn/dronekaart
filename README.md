@@ -5,11 +5,38 @@ Webapp die laat zien of je op een plek in Nederland met je drone mag vliegen (op
 > Hulpmiddel, geen officiële bron. Doe de laatste controle in [GoDrone](https://map.godrone.nl/). Vul geen persoonsgegevens in.
 
 ## Bronnen
-- Dronezones: ministerie van IenW, via luchtvaartindetoekomst.nl
-- Natura 2000, landsgrens en achtergrondkaart: RVO en Kadaster via PDOK
-- Wegen vanaf 80 km/u: Wegkenmerkendatabase van Rijkswaterstaat (publiek domein)
-- Spoor, hoogspanning, autosnelwegen en autowegen onder 80 km/u: © OpenStreetMap-bijdragers. `public/data/infra.js` valt daarom onder de [ODbL](https://opendatacommons.org/licenses/odbl/1-0/)
-- Weer: Open-Meteo met KNMI-model (CC BY 4.0, niet-commercieel gebruik). Kp-index: NOAA
+
+**Data**
+- **Dronezones**: [zonebestand (ED-318) van het ministerie van IenW](https://www.luchtvaartindetoekomst.nl/onderwerpen/o/onbemande-luchtvaart), [CC0 1.0 tenzij anders vermeld](https://www.luchtvaartindetoekomst.nl/copyright), voor de kaart en het oordeel
+- **Natura 2000**: [RVO via PDOK](https://api.pdok.nl/rvo/natura2000/ogc/v1), [publiek domein](https://creativecommons.org/publicdomain/mark/1.0/deed.nl), vereenvoudigd tot ongeveer 20 m
+- **Landsgrens**: [Bestuurlijke Gebieden, Kadaster via PDOK](https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.nl), vereenvoudigd tot ongeveer 20 m
+- **Wegen vanaf 80 km/u**: [Wegkenmerkendatabase, maximumsnelheden, van Rijkswaterstaat](https://data.overheid.nl/dataset/58496-wegkenmerkendatabase-wkd---geopackage-bestanden), [publiek domein](https://creativecommons.org/publicdomain/mark/1.0/deed.nl), peildatum 1 december 2026, voor de kaart en de afstand tot wegen, vereenvoudigd tot ongeveer 5 m
+- **Spoor, metro en tram**: [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap-bijdragers, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), opgehaald op 16 december 2026, voor de kaart en de afstand tot spoorlijnen, vereenvoudigd tot ongeveer 3 m
+- **Hoogspanning vanaf 110 kV** (lijnen, kabels en stations): [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap-bijdragers, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), opgehaald op 16 december 2026, voor de kaart en de afstand tot het hoogspanningsnet, vereenvoudigd tot ongeveer 3 m
+- **Autosnelwegen en autowegen onder 80 km/u**: [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap-bijdragers, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), opgehaald op 16 december 2026, als aanvulling op de wegen van Rijkswaterstaat
+- **Achtergrondkaart**: [BRT Achtergrondkaart, Kadaster via PDOK](https://www.pdok.nl/introductie/-/article/basisregistratie-topografie-achtergrondkaarten-brt-a-), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.nl)
+- **Zoeken op plaats**: [PDOK Locatieserver](https://api.pdok.nl/bzk/locatieserver/search/v3_1/ui/), alleen plaatsnamen
+- **Weer**: [Open-Meteo](https://open-meteo.com/en/docs/knmi-api) met het KNMI-model, [CC BY 4.0, gratis voor niet-commercieel gebruik](https://open-meteo.com/en/terms)
+- **Kp-index**: [NOAA SWPC](https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json), [publiek domein](https://www.weather.gov/disclaimer)
+- **Dronelimieten**: de specificatiepagina's van DJI, bijvoorbeeld [Mini 4 Pro](https://www.dji.com/mini-4-pro/specs) en [Mavic Mini](https://www.dji.com/support/product/mavic-mini)
+
+**Regels**
+- **Open categorie**: [Government.nl, Where can I fly a drone?](https://www.government.nl/faq/aviation/where-can-i-fly-a-drone) (Engelstalige pagina van de Rijksoverheid)
+- **Drones onder 250 gram**: [Rijksoverheid](https://www.rijksoverheid.nl/vraag-en-antwoord/drone/vliegen-drone-lichter-250-gram)
+- **Daglichtperiode, definitie**: [Besluit luchtverkeer 2014, artikel 1](https://wetten.overheid.nl/jci1.3:c:BWBR0035899&artikel=1), versie geldend vanaf 1 juli 2024, voor de begin- en eindtijd in `public/daglicht.js`
+- **Verbod buiten de daglichtperiode**: [Besluit luchtverkeer 2014, artikel 18, eerste lid](https://wetten.overheid.nl/jci1.3:c:BWBR0035899&artikel=18), versie geldend vanaf 1 juli 2024, voor het oordeel 'niet vliegen' in het donker
+- **Daglichtregel voor drones**: [uitleg van de ILT](https://english.ilent.nl/topics/aviation/drones-and-model-aircraft/drones-eu-residents), CC0 1.0, gelezen in december 2026, voor de toepassing van artikel 18 op de open categorie
+- **Afstand tot wegen en spoorlijnen**: [Regeling onbemande luchtvaartuigen, artikel 6](https://wetten.overheid.nl/jci1.3:c:BWBR0044598&artikel=6), geen auteursrecht (Auteurswet, artikel 11), versie geldend vanaf 26 november 2026, voor de afstanden in `public/infrastructuur.js`
+- **Afstand tot hoogspanning**: [Regeling onbemande luchtvaartuigen, artikel 8](https://wetten.overheid.nl/jci1.3:c:BWBR0044598&artikel=8), geen auteursrecht (Auteurswet, artikel 11), versie geldend vanaf 26 november 2026, voor de afstand van 150 m
+- **Wat het hoogspanningsnet is**: [Energiewet, artikel 1.1](https://wetten.overheid.nl/jci1.3:c:BWBR0050714&artikel=1.1), geen auteursrecht (Auteurswet, artikel 11), versie geldend vanaf 1 juli 2026, voor de grens van 110 kV
+- **Stand van de zon**: [NOAA Solar Calculator](https://gml.noaa.gov/grad/solcalc/calcdetails.html), publiek domein, formules voor zonsopgang en zonsondergang in `public/daglicht.js`
+
+**Software**
+- **Kaartbibliotheek**: [Leaflet 1.9.4](https://leafletjs.com/), [BSD 2-Clause](public/vendor/leaflet/LICENSE)
+
+`public/data/infra.js` bevat gegevens van OpenStreetMap en valt daarom onder de ODbL. Verander je de bron of verspreid je een bewerking, houd dan de naamsvermelding en deze licentie aan.
+
+De grenzen voor 'Let op' (70% van de windlimiet, minder dan 5 km zicht) zijn eigen keuzes en komen niet uit een bron. Dat geldt ook voor de marge van 6 tot 25 m boven op de afstand tot wegen, spoor en hoogspanning, en voor 'let op' bij een tramlijn.
 
 Niet op de kaart: NOTAM's, evenementen, een deel van de ondergrondse hoogspanningskabels en wegen waarvan de snelheid niet bekend is.
 
@@ -25,12 +52,30 @@ Uit de [Regeling onbemande luchtvaartuigen](https://wetten.overheid.nl/BWBR00445
 De toets staat in `public/infrastructuur.js` en telt een marge op voor de breedte van de weg en de nauwkeurigheid van de kaart. Tunnels tellen mee, want de regeling kent daarvoor geen uitzondering. Een tramlijn geeft 'let op': de regeling zegt niet of dat een spoorlijn is.
 
 ## Privacy
-Geen account, cookies of statistieken. Locaties gaan niet naar deze server. De weerdienst krijgt een punt dat op ongeveer een kilometer is afgerond; de kaartdienst ziet welk kaartdeel je bekijkt.
+Geen account, cookies of statistieken. Je keuze van drone, hoogte en A2-certificaat blijft in je browser. Je locatie en gekozen punt worden niet bewaard en gaan niet naar deze server.
+
+Je browser haalt gegevens ook rechtstreeks op bij andere diensten:
+- **Open-Meteo** (weer) krijgt een punt dat op ongeveer een kilometer is afgerond.
+- **PDOK** (kaart en zoeken) ziet welk kaartdeel je bekijkt en op welke plaatsnaam je zoekt. Na 'Mijn locatie' is dat kaartdeel je omgeving.
+- **NOAA** (Kp-index) krijgt geen locatie.
+
+Deze site en deze drie diensten zien je IP-adres.
 
 ## Draaien
-`docker compose up -d` met [compose.yaml](compose.yaml), achter een reverse proxy met https (nodig voor de locatie). De container ververst de zones elke dag zelf.
+`docker compose up -d` met [compose.yaml](compose.yaml), achter een reverse proxy met https (nodig voor de locatie). De container ververst de zones elke dag zelf. Een bestand dat niet klopt of nog niet geldt, neemt hij niet over: dan blijven de vorige zones staan, en na drie dagen waarschuwt de app.
 
-Elke push naar `main` bouwt een nieuw image op `ghcr.io`.
+Elke push naar `main` bouwt een nieuw image op `ghcr.io`, als de tests slagen.
 
 ## Ontwikkelen
-`npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. `npm run infra` ververst wegen, spoor en hoogspanning (download van ruim 300 MB, niet in de dagelijkse verversing; doe dit een paar keer per jaar). Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`.
+`npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. `npm run infra` ververst wegen, spoor en hoogspanning (download van ruim 300 MB, niet in de dagelijkse verversing; doe dit een paar keer per jaar en werk dan de peildata hierboven bij). Weigert `npm run zones` omdat er echt veel minder gebieden zijn, controleer dat dan bij de bron en gebruik `npm run zones -- --minder-mag`. Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`.
+
+## Testen
+- `npm test`: regels, zonedata, server en ophaalscript. Heeft geen installatie of internet nodig.
+- `npm ci` en daarna `npm run test:browser`: de app in Chrome, met nepantwoorden voor weer, Kp-index en plaatszoeker. Chrome moet geïnstalleerd zijn.
+- `npm run test:bron`: controleert of de echte bronnen nog de verwachte vorm hebben. Draait elke maandag op GitHub en houdt publiceren niet tegen.
+
+Faalt een van de eerste twee, dan komt er geen nieuw image. De tests gebruiken poort 8206 en alleen openbare plekken; zet er geen persoonsgegevens in.
+
+De browsertests gebruiken [Playwright](https://playwright.dev/) (Apache-2.0), alleen bij het ontwikkelen; het zit niet in het image. De andere tests gebruiken de testfunctie van [Node.js](https://nodejs.org/api/test.html) (MIT).
+
+De bestanden in `test/voorbeeld/` zijn sterk ingekorte en aangepaste voorbeelden, met de opbouw en enkele waarden van de [pagina van het ministerie van IenW](https://www.luchtvaartindetoekomst.nl/onderwerpen/o/onbemande-luchtvaart) en het zonebestand dat daar staat. Gebruik ze niet als zonedata. De antwoorden voor weer, Kp-index, plaatszoeker, natuur en landsgrens zijn verzonnen.
