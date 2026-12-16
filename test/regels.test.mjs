@@ -69,7 +69,7 @@ test("landsgrens", () => {
 
 test("weer: limieten, en ontbrekende gegevens zijn nooit goed", () => {
   assert.equal(w({}), 0); assert.equal(w({ stoot: 30 }), 1); assert.equal(w({ stoot: 39 }), 2); assert.equal(w({ w120: 39 }), 2); assert.equal(w({ regen: 0.1 }), 2); assert.equal(w({ temp: -11 }), 2); assert.equal(w({ t: Date.parse("2026-12-16T20:00Z") / 1000 }), 2); assert.equal(w({ t: undefined }), 1);
-  for (const v of ["temp", "regen", "zicht", "stoot", "kp"]) assert.equal(w({ [v]: NaN }), 1, v + " ontbreekt: nooit goed");
+  for (const v of ["temp", "regen", "kans", "zicht", "stoot", "kp", "w120"]) assert.equal(w({ [v]: NaN }), 1, v + " ontbreekt: nooit goed");
   assert.equal(w({ w10: NaN, w80: NaN, w100: NaN, w120: NaN }), 1);
   assert.ok(Math.abs(R.windOp(goed, 45) - 11) < 1e-9);
 });

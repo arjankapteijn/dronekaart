@@ -56,7 +56,8 @@ async function leesZones(pagina) {
     const z = {
       id: p.identifier, naam: tekst(p.name).replace(/\s+/g, " ").trim() || "Naamloze zone", regel: tekst(p.message).trim(),
       type: p.type, conditie: p.restrictionConditions, reden: p.reason,
-      onder: Math.round(l.lower * m), boven: Math.round(l.upper * m),
+      // Alleen een hoogte boven de grond (AGL) is bruikbaar; anders telt de zone vanaf de grond.
+      onder: l.lowerReference === "AGL" ? Math.round(l.lower * m) : 0, boven: Math.round(l.upper * m),
       tijden: (p.limitedApplicability ?? []).some((a) => a.schedule?.length),
     };
     if (g.type === "Point") {

@@ -172,6 +172,14 @@ test("vergelijkt met de zones uit het image als er nog geen vorige versie is", a
   assert.match(r.stderr, /minder zones/i);
 });
 
+test("een hoogte boven zeeniveau telt als vanaf de grond, zodat de zone niet wegvalt", async (t) => {
+  const bron = await geldigeBron();
+  zones(bron).features[1].geometry.layer.lowerReference = "AMSL";
+  const r = await haalOp(t, bron);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal((await r.lees("zones.json")).zones[1].onder, 0);
+});
+
 test("een zone zonder naam krijgt een naam, zodat de app de uitleg kan tonen", async (t) => {
   const bron = await geldigeBron();
   zones(bron).features[0].properties.name = [];

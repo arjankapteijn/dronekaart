@@ -1,6 +1,6 @@
 import drones from "./drones.js";
 import * as I from "./infrastructuur.js";
-import { inVlak } from "./meetkunde.js";
+import { inVlak, totLijn } from "./meetkunde.js";
 import * as R from "./regels.js";
 import * as Z from "./zoeken.js";
 
@@ -32,7 +32,7 @@ const icoon = (n, woord = WOORD[n]) => {
 // Noemt de oorzaken van het zwaarste niveau, elk één keer en hooguit twee bij naam. Een code tussen haakjes staat onder 'Op dit punt'.
 const oorzaken = (namen) => (namen = [...new Set(namen.map((n) => n.replace(/ \([^)]*\)$/, "")))]).slice(0, 2).map((n, i) => (i && !/^(Natura|E[HD])/.test(n) ? n[0].toLowerCase() + n.slice(1) : n)).join(", ") + (namen.length > 2 ? ` en nog ${namen.length - 2}` : "");
 const weernaam = (r) => r.naam.replace(/ \(.*\)/, "") + (r.waarde === "onbekend" ? " onbekend" : "");
-let punt = null, uren = null, weerfout = "", uur = 0, aanvraag = 0, stand = "";
+let punt = null, uren = null, weerfout = "", uur = 0, aanvraag = 0, lichtstand = "";
 
 // --- Instellingen ---
 for (const d of drones) $("drone").add(new Option(d.naam, d.id));
@@ -142,23 +142,25 @@ async function haalWeer() {
 
 // --- Oordeel ---
 const ditUur = () => Math.floor(Date.now() / 36e5) * 3600;
-// Verandert zodra een nieuw uur begint of het licht of donker genoeg wordt.
-const standNu = () => ditUur() + R.daglicht(ditUur()).waarde;
+const lichtNu = () => R.daglicht(ditUur()).waarde;
+// Oude zones kunnen een nieuw verbod missen.
+const zonesOud = () => (Date.now() - Date.parse(meta.opgehaald)) / 864e5 > 3 || Date.now() > Date.parse(meta.geldigTot);
 // Blijft de app open of komt die terug uit de achtergrond, dan mag een oud oordeel niet als 'nu' blijven staan.
 function houdActueel() {
   toonVersie();
-  if (!punt || stand === standNu()) return;
-  if (!stand.startsWith(ditUur())) { uren = null; uur = 0; tekenZones(); haalWeer(); }
-  toon();
+  if (!punt) return;
+  if (uren && uren[0].t < ditUur()) { uren = null; weerfout = ""; uur = 0; tekenZones(); toon(); haalWeer(); } else if (lichtstand !== lichtNu()) toon();
 }
 setInterval(houdActueel, 60_000);
 document.addEventListener("visibilitychange", houdActueel);
 function toon() {
   if (!punt) return;
-  stand = standNu();
   const k = keuze(), vak = $("oordeel"), rest = $("details"), { lat, lon, marge } = punt;
   const schuif = $("uren")?.scrollLeft ?? 0;
   vak.replaceChildren(); rest.replaceChildren();
+  lichtstand = lichtNu();
+  // Ligt dit vlak op deze plek, of zo dichtbij dat het door de gps of de vereenvoudigde rand (20 m) net anders kan zijn?
+  const speling = Math.max(marge, 20), bij = (v) => v.some((r) => totLijn(lon, lat, r) <= speling);
   const inNL = grens.some((v) => inVlak(lon, lat, v));
   const moment = uren ? new Date(uren[uur].t * 1000) : new Date();
   const items = zones.filter((z) => R.raakt(z, lon, lat)).map((z) => ({ naam: R.naam(z), id: z.id, ...R.zone(z, { ...k, datum: moment }) })).filter((z) => z.uitleg);
@@ -168,7 +170,10 @@ function toon() {
     if (o?.niveau && !R.raakt(z, lon, lat) && R.afstandTot(z, lon, lat) <= marge) items.push({ naam: R.naam(z), id: z.id, niveau: 1, uitleg: `Mogelijk sta je in deze zone: je locatie is nauwkeurig tot ongeveer ${Math.round(marge)} m. ${o.uitleg}` });
   }
   if (!inNL) items.unshift({ naam: "Buiten de Nederlandse landsgrens", niveau: 2, uitleg: "Deze kaart kent alleen Nederland. Gebruik de dronekaart van dat land." });
-  for (const n of natura) if (n.vlakken.some((v) => inVlak(lon, lat, v))) items.push({ naam: `Natura 2000: ${n.naam}`, niveau: 1, uitleg: "Hier kunnen extra regels gelden. Vraag het na bij de provincie of terreinbeheerder." });
+  else if (grens.some(bij)) items.push({ naam: "Vlak bij de landsgrens", niveau: 1, uitleg: "Over de grens gelden andere regels. Gebruik daar de dronekaart van dat land." });
+  for (const n of natura) if (n.vlakken.some((v) => inVlak(lon, lat, v) || bij(v))) items.push({ naam: `Natura 2000: ${n.naam}`, niveau: 1, uitleg: "Hier kunnen extra regels gelden. Vraag het na bij de provincie of terreinbeheerder." });
+  if (k.sub === "A3") items.push({ naam: "Afstand tot bebouwing", niveau: 1, uitleg: "In A3 blijf je minstens 150 m van woon-, winkel-, bedrijven- en recreatiegebieden. Dat staat niet op deze kaart: kijk zelf." });
+  if (zonesOud()) items.push({ naam: "Dronezones mogelijk verouderd", niveau: 1, uitleg: "Een nieuw verbod kan ontbreken. Controleer deze plek in GoDrone." });
   const lijnen = I.toets(infra, lon, lat, k.sub, marge);
   items.push(...lijnen.items);
   items.sort((a, b) => b.niveau - a.niveau);
@@ -270,7 +275,7 @@ $("instellingen").onsubmit = (e) => e.preventDefault();
 $("instellingen").oninput = () => { toonInstellingen(); toon(); clearTimeout(wacht); wacht = setTimeout(tekenZones, 150); };
 
 function toonVersie() {
-  const oud = (Date.now() - Date.parse(meta.opgehaald)) / 864e5 > 3 || Date.now() > Date.parse(meta.geldigTot);
+  const oud = zonesOud();
   $("versie").textContent = vast(`Zones van ${datum(meta.uitgegeven)}, opgehaald op ${datum(meta.opgehaald)}.${oud ? " Mogelijk verouderd: gebruik GoDrone." : ""}`);
   $("versie").classList.toggle("oud", oud);
 }

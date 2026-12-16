@@ -81,12 +81,13 @@ function zone(z, { sub, hoogte, datum }) {
 }
 
 // Wind op vlieghoogte, rechtlijnig geschat tussen de hoogtes uit het weermodel (km/u).
+// Ontbreekt de wind op of boven die hoogte, dan is hij onbekend: lager waait het meestal minder.
 function windOp(u, hoogte) {
   const p = [[10, u.w10], [80, u.w80], [100, u.w100], [120, u.w120]].filter((q) => Number.isFinite(q[1]));
-  if (!p.length) return NaN;
+  if (hoogte <= p[0]?.[0]) return p[0][1];
   for (let i = 1; i < p.length; i++)
     if (hoogte <= p[i][0]) return p[i - 1][1] + ((p[i][1] - p[i - 1][1]) * (hoogte - p[i - 1][0])) / (p[i][0] - p[i - 1][0]);
-  return p.at(-1)[1];
+  return NaN;
 }
 
 function weer(u, drone, hoogte, nu) {
@@ -98,7 +99,7 @@ function weer(u, drone, hoogte, nu) {
     { naam: "Windstoten (10 m)", waarde: of(u.stoot, km), grens: `max ${km(max)}`, niveau: wind(u.stoot) },
     { naam: `Wind op ${hoogte} m`, waarde: of(op, km), grens: `max ${km(max)}`, niveau: wind(op) },
     { naam: "Regen", waarde: of(u.regen, (v) => `${v.toLocaleString("nl-NL")} mm`) + (Number.isFinite(u.kans) ? `, kans ${u.kans}%` : ""), grens: "droog",
-      niveau: u.regen > 0 ? 2 : !Number.isFinite(u.regen) || u.kans >= 30 ? 1 : 0 },
+      niveau: u.regen > 0 ? 2 : !Number.isFinite(u.regen) || !(u.kans < 30) ? 1 : 0 },
     { naam: "Temperatuur", waarde: of(u.temp, (v) => `${Math.round(v)} °C`), grens: `${drone.tmin} tot ${drone.tmax} °C`,
       niveau: !Number.isFinite(u.temp) ? 1 : u.temp < drone.tmin || u.temp > drone.tmax ? 2 : u.temp < drone.tmin + 5 || u.temp > drone.tmax - 5 ? 1 : 0 },
     { naam: "Zicht", waarde: of(u.zicht, (v) => (v >= 20000 ? "20+ km" : `${(v / 1000).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} km`)), grens: "vanaf 5 km",
