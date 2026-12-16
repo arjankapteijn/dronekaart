@@ -15,6 +15,12 @@ assert.equal(niveau(4.7612, 52.3095), 2, "Schiphol");
 assert.ok(!op(4.7612, 52.3095).some((z) => /Zone 3/.test(z.naam)), "gat in zone 3 telt niet mee");
 assert.ok(op(4.8926, 52.3731).some((z) => z.id === "7.82" && z.niveau === 0), "Dam, december");
 assert.ok(op(4.8926, 52.3731, { datum: mei }).some((z) => z.id === "7.82" && z.niveau === 2), "Dam, 4 mei");
+// Namen op het scherm: kort, herkenbaar en zonder ambtelijke omschrijving.
+for (const z of ZONES.zones.filter((x) => x.onder < 119)) {
+  const n = R.naam(z);
+  assert.ok(n && n.length <= 60, `te lang: ${n}`); assert.doesNotMatch(n, /bemand luchtverkeer|geografische zone|polygoon|; RPAS|undefined/, n);
+}
+for (const [lang, kort] of [["CTR Zone 3 Lelystad polygoon1", "Luchthaven Lelystad (CTR-zone 3)"], ["Nabijheid van vliegveld voor bemand luchtverkeer EHKD DE KOOY CTR", "Vliegveld De Kooy"], ["TRAUMAHELIKOPTER landingsplaats DEN HAAG/Haga Ziekenhuis", "Landingsplaats traumahelikopter Den Haag"], ["Defensie oefengebied EHTSA 53 (Beekhuizerzand; RPAS)", "Defensie-oefengebied Beekhuizerzand (EHTSA 53)"], ["Een nieuwe soort zone", "Een nieuwe soort zone"]]) assert.equal(R.naam({ naam: lang }), kort);
 // Zone 3 rond burgerluchthavens: open categorie toegestaan met voorwaarden (Regeling zonering onbemande luchtvaartuigen, artikel 3a).
 // Per zone een openbare plek erin, en een punt ongeveer 60 m binnen en 60 m buiten de buitengrens.
 for (const [id, wat, plek, binnen, buiten] of [
@@ -79,8 +85,8 @@ for (const dag of ["2026-12-16", "2027-06-21", "2027-03-28", "2026-10-25"]) {
 }
 const om = (t, nu = 0) => R.daglicht(Date.parse(t) / 1000, nu);
 assert.equal(om("2026-12-16T07:00Z").waarde, "mag vanaf 08:28"); assert.equal(om("2026-12-16T15:00Z").waarde, "land voor 16:43"); assert.equal(om("2026-12-16T15:00Z").grens, "08:28 tot 16:43 uur");
-assert.match(om("2026-12-16T11:00Z").uitleg, /^Vliegen mag alleen bij daglicht: woensdag 16 december van 08:28 tot 16:43 uur/);
-assert.match(om("2026-12-16T20:00Z").uitleg, /volgende is donderdag 17 december van/, "te laat: noem de volgende dag"); assert.match(om("2026-12-17T03:00Z").uitleg, /volgende is donderdag 17 december van/, "te vroeg: noem dezelfde dag");
+assert.match(om("2026-12-16T11:00Z").uitleg, /^Vliegen mag woensdag 16 december van 08:28 tot 16:43 uur/);
+assert.match(om("2026-12-16T20:00Z").uitleg, /Vliegen mag weer donderdag 17 december van/, "te laat: noem de volgende dag"); assert.match(om("2026-12-17T03:00Z").uitleg, /Vliegen mag weer donderdag 17 december van/, "te vroeg: noem dezelfde dag");
 assert.match(om("2027-03-27T22:00Z").uitleg, /zondag 28 maart van 07:10/, "avond voor de zomertijd"); assert.match(om("2026-10-24T21:00Z").uitleg, /zondag 25 oktober van 07:08/, "avond voor de wintertijd");
 for (const x of DRONES) assert.equal(R.ergste(R.weer({ ...goed, t: Date.parse("2026-12-16T20:00Z") / 1000 }, x, 30)), 2, x.naam + ": in het donker nooit toegestaan");
 const bestanden = await readFile(new URL("public/sw.js", import.meta.url), "utf8"), pagina = await readFile(new URL("public/index.html", import.meta.url), "utf8");

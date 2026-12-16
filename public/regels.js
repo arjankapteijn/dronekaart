@@ -37,26 +37,58 @@
     return "onbekend";
   }
 
+  // Korte, leesbare naam voor op het scherm. Een naam die hier niet in past, blijft zoals in het zonebestand.
+  const netjes = (t) => (t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s/-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : t);
+  const NAMEN = [
+    [/^geografische zone van een beveiligd gebied of een locatie met vitale processen.*/i, () => "Beveiligd gebied of vitale locatie"],
+    [/^Gebied met verbod vanuit beveiligingsoverwegingen.*/i, () => "Beveiligd gebied"],
+    [/^Industriegebied met risicos.*/i, () => "Industriegebied met risico op zware ongevallen"],
+    [/^(?:Gebied )?(.+?) Havengebied met risicos.*/i, (m) => `Havengebied ${m[1]}`],
+    [/^(E[HD][A-Z]{2}) nabijheid van vliegveld.*/i, (m) => `Vliegveld ${m[1]}`],
+    [/^Nabijheid van vliegveld voor bemand luchtverkeer (?:E[HD][A-Z]{2} )?(.+?) CTR$/i, (m) => `Vliegveld ${m[1].split(" ").map(netjes).join(" ")}`],
+    [/^CTR Zone (\w+) (?:NL deel )?(.+?)(?: polygoon\d+)?$/i, (m) => `Luchthaven ${m[2]} (CTR-zone ${m[1]})`],
+    [/^TRAUMAHELIKOPTER landingsplaats ([^/]+)\/.*/i, (m) => `Landingsplaats traumahelikopter ${netjes(m[1])}`],
+    [/^TRAUMAHELIKOPTER en reddingshelikopter landingsplaats (\w+)$/i, (m) => `Landingsplaats trauma- en reddingshelikopter ${m[1]}`],
+    [/^GLV \w+ \((.+)\) laagvlieggebied.*/i, (m) => `Laagvlieggebied ${m[1]}`],
+    [/^(Laagvliegroute \d+) laagvlieggebied.*/i, (m) => m[1]],
+    [/^(.+?) (laagvlieggebied|laagvliegroute) voor bemand luchtverkeer.*/i, (m) => `${m[2][0].toUpperCase()}${m[2].slice(1)} ${m[1]}`],
+    [/^Oefengebied externe blusinstallatie helikopters (?:.+: )?(.+)$/i, (m) => `Oefengebied blushelikopters ${m[1]}`],
+    [/^Defensie oefengebied (.+?) \((.+?)(?:; RPAS)?\)/i, (m) => `Defensie-oefengebied ${m[2]} (${m[1]})`],
+    [/^Defensie oefengebied (.+)$/i, (m) => `Defensie-oefengebied ${m[1]}`],
+    [/^(.+) Defensiegebied$/i, (m) => `Defensiegebied ${m[1]}`],
+    [/^Verboden gebied tijdens Dodenherdenking 4 mei .*\((.+)\)$/i, (m) => `Dodenherdenking ${m[1]}`],
+    [/.*\bEHP25\b.*/, () => "Verboden gebied Kasteel Drakensteijn (EHP25)"],
+    [/.*\bEHP26\b.*/, () => "Verboden gebied paleizen en overheidsgebouwen (EHP26)"],
+    [/^EHP 30 \((.+?)(?: – onbemand)?\)$/, (m) => `${m[1]} (EHP 30)`],
+    [/^Verboden gebied voor al het luchtverkeer (\w+) \((.+)\)$/i, (m) => `Verboden gebied ${m[2]} (${m[1]})`],
+    [/^Millieu/, (m) => m.input.replace("Millieu", "Milieu")],
+  ];
+  function naam(z) {
+    for (const [patroon, maak] of NAMEN) { const m = z.naam.match(patroon); if (m) return maak(m); }
+    return z.naam;
+  }
+
   // keuze: { sub: "A1"|"A2"|"A3", hoogte: meters, datum: Date }. Geeft null als de zone boven 120 m begint.
   function zone(z, { sub, hoogte, datum }) {
     if (z.onder >= 119) return null;
-    const tijden = z.tijden ? " In het bestand staan ook tijden; deze kaart gaat uit van altijd." : "";
+    const tijden = z.tijden ? " Geldt volgens het zonebestand op bepaalde tijden; deze kaart gaat uit van altijd." : "";
     switch (soort(z)) {
       case "dodenherdenking": {
         const dag = new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", day: "numeric", month: "numeric" }).format(datum);
         return dag === "4-5" ? { niveau: 2, uitleg: "Vandaag verboden vanwege Dodenherdenking." } : { niveau: 0, uitleg: "Geldt alleen tijdens Dodenherdenking op 4 mei." };
       }
       case "max30": {
-        if (sub === "A3") return { niveau: 2, uitleg: "In subcategorie A3 mag je hier niet vliegen." + tijden };
-        const extra = z.type === "REQ_AUTHORIZATION" ? " Het bestand noemt ook toestemming van Defensie: controleer GoDrone." : "";
+        if (sub === "A3") return { niveau: 2, uitleg: "Verboden in subcategorie A3." + tijden };
+        const extra = z.type === "REQ_AUTHORIZATION" ? " Soms geldt hier een vliegverbod of is toestemming van Defensie nodig: controleer GoDrone." : "";
         return hoogte > 30
-          ? { niveau: 2, uitleg: `Hier mag je maximaal 30 m hoog, jij koos ${hoogte} m.${extra}${tijden}` }
+          ? { niveau: 2, uitleg: `Maximaal 30 m boven de grond, jij koos ${hoogte} m.${extra}${tijden}` }
           : { niveau: 1, uitleg: `Maximaal 30 m boven de grond.${extra}${tijden}` };
       }
       case "tegenstrijdig":
-        return { niveau: 2, uitleg: "De bronnen spreken elkaar tegen: volgens het zonebestand verboden, volgens uitleg van de nieuwe regels toegestaan. Niet vliegen tot je dit in GoDrone hebt gecontroleerd." };
+        return { niveau: 2, uitleg: "Het zonebestand spreekt zichzelf hier tegen. Vlieg niet tot je dit in GoDrone hebt gecontroleerd." };
       case "voorwaarde":
-        return { niveau: 1, uitleg: z.regel + "." };
+        // Zone 3 rond een luchthaven: de open categorie mag hier, met deze ene voorwaarde.
+        return { niveau: 1, uitleg: /^Neem direct contact op met de politie in geval van verlies van controle/i.test(z.regel) ? "Vliegen mag. Verlies je de controle over je drone, bel dan direct de politie." : z.regel + "." };
       case "verbod":
         return { niveau: 2, uitleg: "Verboden in de open categorie." + tijden };
       default:
@@ -85,9 +117,9 @@
         niveau: u.regen > 0 ? 2 : !Number.isFinite(u.regen) || u.kans >= 30 ? 1 : 0 },
       { naam: "Temperatuur", waarde: of(u.temp, (v) => `${Math.round(v)} °C`), grens: `${drone.tmin} tot ${drone.tmax} °C`,
         niveau: !Number.isFinite(u.temp) ? 1 : u.temp < drone.tmin || u.temp > drone.tmax ? 2 : u.temp < drone.tmin + 5 || u.temp > drone.tmax - 5 ? 1 : 0 },
-      { naam: "Zicht", waarde: of(u.zicht, (v) => (v >= 20000 ? "20+ km" : `${(v / 1000).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} km`)), grens: "5 km of meer",
+      { naam: "Zicht", waarde: of(u.zicht, (v) => (v >= 20000 ? "20+ km" : `${(v / 1000).toLocaleString("nl-NL", { maximumFractionDigits: 1 })} km`)), grens: "vanaf 5 km",
         niveau: u.zicht < 1500 ? 2 : !(u.zicht >= 5000) ? 1 : 0 },
-      { naam: "Kp-index", waarde: of(u.kp, (v) => v.toLocaleString("nl-NL", { maximumFractionDigits: 1 })), grens: "onder 5", niveau: u.kp < 5 ? 0 : 1 },
+      { naam: "Zonnestorm (Kp)", waarde: of(u.kp, (v) => v.toLocaleString("nl-NL", { maximumFractionDigits: 1 })), grens: "Kp onder 5", niveau: u.kp < 5 ? 0 : 1 },
       daglicht(u.t, nu),
     ];
   }
@@ -99,10 +131,10 @@
     const { van, tot } = DAGLICHT.periode(new Date(t * 1000)), eind = t * 1000 + 3600000, begin = nu < eind ? Math.max(t * 1000, nu) : t * 1000;
     const buiten = begin >= tot || eind <= van, p = begin >= tot ? DAGLICHT.periode(new Date(tot + 86400000)) : { van, tot };
     const dag = new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" }).format(p.van);
-    return { uitleg: `${buiten ? "Dit uur valt buiten de daglichtperiode. De volgende is" : "Vliegen mag alleen bij daglicht:"} ${dag} van ${DAGLICHT.klok(p.van)} tot ${DAGLICHT.klok(p.tot)} uur.`,
+    return { uitleg: `${buiten ? "Te donker. Vliegen mag weer" : "Vliegen mag"} ${dag} van ${DAGLICHT.klok(p.van)} tot ${DAGLICHT.klok(p.tot)} uur.`,
       naam: "Daglicht", grens: `${DAGLICHT.klok(van)} tot ${DAGLICHT.klok(tot)} uur`, niveau: buiten ? 2 : begin < van || eind > tot ? 1 : 0,
       waarde: begin >= tot ? "te laat" : eind <= van ? "te vroeg" : begin < van ? `mag vanaf ${DAGLICHT.klok(van)}` : eind > tot ? `land voor ${DAGLICHT.klok(tot)}` : "licht" };
   }
   const ergste = (lijst) => lijst.reduce((m, r) => Math.max(m, r.niveau), 0);
-  globalThis.REGELS = { raakt, afstandTot, inVlak, soort, zone, weer, daglicht, windOp, ergste };
+  globalThis.REGELS = { raakt, afstandTot, inVlak, soort, naam, zone, weer, daglicht, windOp, ergste };
 })();

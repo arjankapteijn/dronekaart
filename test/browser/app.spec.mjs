@@ -57,6 +57,14 @@ test("zoeken op plaats: Schiphol is verboden, Domplein niet", async ({ page }) =
   await verwachtNiveau(page, 0);
 });
 
+test("oordeel: noemt een luchthaven met twee zones maar één keer", async ({ page }) => {
+  await page.goto("/");
+  await zoek(page, "Aalsmeer");
+  await page.locator("#treffers").getByRole("button").click();
+  await verwachtNiveau(page, 2);
+  expect((await page.locator(".kop dd").first().innerText()).match(/luchthaven Schiphol/gi)).toHaveLength(1);
+});
+
 test("zoeken: een postcode of huisnummer gaat niet naar buiten", async ({ page, nep }) => {
   await page.goto("/");
   await zoek(page, "Domplein 29");

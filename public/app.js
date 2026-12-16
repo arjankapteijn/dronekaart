@@ -3,6 +3,7 @@
   const { zones, meta } = window.ZONES, { natura, grens } = window.NATUUR, R = window.REGELS, I = window.INFRA;
   const el = (tag, cls, tekst) => { const n = document.createElement(tag); if (cls) n.className = cls; if (tekst != null) n.textContent = tekst; return n; };
   const tijd = (d, o) => new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", ...o }).format(d);
+  const link = (t, u) => { const l = el("a", "", t); l.href = u; l.target = "_blank"; l.rel = "noopener"; return l; };
   const WOORD = ["Geen belemmering", "Let op", "Niet vliegen"];
   // Pictogram met eigen vorm per niveau (rond, driehoek, achthoek) en een woord voor schermlezers.
   const icoon = (n, woord = WOORD[n]) => {
@@ -11,8 +12,8 @@
     if (woord) f.append(el("span", "sr", `${woord}: `));
     return f;
   };
-  // Noemt de oorzaken van het zwaarste niveau, hooguit twee bij naam.
-  const oorzaken = (namen) => namen.slice(0, 2).join(", ") + (namen.length > 2 ? ` en nog ${namen.length - 2}` : "");
+  // Noemt de oorzaken van het zwaarste niveau, elk één keer en hooguit twee bij naam. Een code tussen haakjes staat onder 'Op dit punt'.
+  const oorzaken = (namen) => (namen = [...new Set(namen.map((n) => n.replace(/ \([^)]*\)$/, "")))]).slice(0, 2).map((n, i) => (i && !/^(Natura|E[HD])/.test(n) ? n[0].toLowerCase() + n.slice(1) : n)).join(", ") + (namen.length > 2 ? ` en nog ${namen.length - 2}` : "");
   const weernaam = (r) => r.naam.replace(/ \(.*\)/, "") + (r.waarde === "onbekend" ? " onbekend" : "");
   let punt = null, uren = null, weerfout = "", uur = 0, aanvraag = 0;
 
@@ -32,7 +33,7 @@
     const { drone: d, sub, hoogte } = keuze();
     $("eigen").hidden = d.id !== "eigen"; $("a2rij").hidden = d.klasse !== "C2";
     $("hoogteuit").textContent = `${hoogte} m`;
-    $("dronefeit").textContent = (d.klasse ? `${d.klasse === "geen" ? "Zonder klasselabel" : `Klasse ${d.klasse}`}, ${d.gewicht}, wind tot ${Math.round(d.wind * 3.6)} km/u. ` : "") + `Subcategorie ${sub}: ${SUBTEKST[sub]}.`;
+    $("dronefeit").textContent = (d.klasse ? `${d.klasse === "geen" ? "Zonder klasselabel" : `Klasse ${d.klasse}`}, ${d.gewicht.replace("<", "onder")}, wind tot ${Math.round(d.wind * 3.6)} km/u. ` : "") + `Subcategorie ${sub}: ${SUBTEKST[sub]}.`;
     try { localStorage.setItem("dronekaart", JSON.stringify({ drone: $("drone").value, hoogte, a2: $("a2").checked })); } catch {}
 
     $("samenvatting").textContent = `${$("drone").selectedOptions[0].text.replace(/ \(.*/, "")}, ${hoogte} m hoog`;
@@ -68,7 +69,7 @@
     infraBezig = true;
     const s = el("script"), klaar = () => { infraBezig = false; s.remove(); toon(); tekenInfra(); };
     s.src = "data/infra.js";
-    s.onload = () => { try { infra = I.lees(window.INFRADATA); $("infraversie").textContent = `Wegen: stand ${tijd(new Date(window.INFRADATA.meta.wegen), { dateStyle: "long" })}. Spoor en hoogspanning: ${tijd(new Date(window.INFRADATA.meta.osm), { dateStyle: "long" })}.`; } catch (e) { console.error(e); } klaar(); };
+    s.onload = () => { try { infra = I.lees(window.INFRADATA); $("infraversie").textContent = `Wegen van ${tijd(new Date(window.INFRADATA.meta.wegen), { dateStyle: "medium" })}, spoor en hoogspanning van ${tijd(new Date(window.INFRADATA.meta.osm), { dateStyle: "medium" })}.`; } catch (e) { console.error(e); } klaar(); };
     s.onerror = klaar;
     document.head.append(s);
   }
@@ -76,12 +77,13 @@
   const INFRASTIJL = { weg: ["wegaan", "#6a3fb0"], spoor: ["spooraan", "#222"], spoortunnel: ["spooraan", "#222", "5 6"], tram: ["spooraan", "#777"], hoogspanning: ["stroomaan", "#0a6fb5"], kabel: ["stroomaan", "#0a6fb5", "5 6"], station: ["stroomaan", "#0a6fb5"] };
   function tekenInfra() {
     infralaag.clearLayers();
+    $("zoomtip").hidden = kaart.getZoom() >= 12;
     if (!infra || kaart.getZoom() < 12) return;
     const b = kaart.getBounds().pad(0.2);
     for (const [soort, [schakelaar, color, dashArray]] of Object.entries(INFRASTIJL)) {
       if (!$(schakelaar).checked) continue;
       const lijnen = I.inBeeld(infra, soort, b.getWest(), b.getSouth(), b.getEast(), b.getNorth()).map(ll);
-      if (lijnen.length) infralaag.addLayer(L.polyline(lijnen, { interactive: false, color, dashArray, weight: 2.5, opacity: 0.8 }));
+      if (lijnen.length) infralaag.addLayer(L.polyline(lijnen, { interactive: false, color, dashArray, weight: kaart.getZoom() < 14 ? 1.5 : 2.5, opacity: 0.8 }));
     }
   }
   kaart.on("moveend", tekenInfra);
@@ -111,7 +113,7 @@
       hourly: "temperature_2m,precipitation,precipitation_probability,visibility,wind_speed_10m,wind_speed_80m,wind_speed_100m,wind_speed_120m,wind_gusts_10m" });
     const [w, kp] = await Promise.allSettled([json("https://api.open-meteo.com/v1/forecast?" + q), json("https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json")]);
     if (nr !== aanvraag) return;
-    if (w.status === "rejected" || !w.value.hourly?.time?.length) { weerfout = "Het weer kon niet worden opgehaald. Controleer je verbinding en probeer opnieuw."; return toon(); }
+    if (w.status === "rejected" || !w.value.hourly?.time?.length) { weerfout = "Het weer ophalen is niet gelukt. Controleer je verbinding."; return toon(); }
     const h = w.value.hourly, kps = kp.status === "fulfilled" ? kp.value.map((k) => [Date.parse(k.time_tag + "Z") / 1000, +k.kp]) : [];
     const g = (k, i) => h[k]?.[i] ?? NaN;
     uren = h.time.map((t, i) => {
@@ -132,14 +134,14 @@
     vak.replaceChildren(); rest.replaceChildren();
     const inNL = grens.some((v) => R.inVlak(lon, lat, v));
     const moment = uren ? new Date(uren[uur].t * 1000) : new Date();
-    const items = zones.filter((z) => R.raakt(z, lon, lat)).map((z) => ({ naam: z.naam, id: z.id, ...R.zone(z, { ...k, datum: moment }) })).filter((z) => z.uitleg);
+    const items = zones.filter((z) => R.raakt(z, lon, lat)).map((z) => ({ naam: R.naam(z), id: z.id, ...R.zone(z, { ...k, datum: moment }) })).filter((z) => z.uitleg);
     // De gps zit er soms naast: noem ook zones die binnen de foutmarge liggen.
     if (marge) for (const z of zones) {
       const o = R.zone(z, { ...k, datum: moment });
-      if (o?.niveau && !R.raakt(z, lon, lat) && R.afstandTot(z, lon, lat) <= marge) items.push({ naam: z.naam, id: z.id, niveau: 1, uitleg: `Mogelijk sta je in deze zone: je locatie is nauwkeurig tot ongeveer ${Math.round(marge)} m. ${o.uitleg}` });
+      if (o?.niveau && !R.raakt(z, lon, lat) && R.afstandTot(z, lon, lat) <= marge) items.push({ naam: R.naam(z), id: z.id, niveau: 1, uitleg: `Mogelijk sta je in deze zone: je locatie is nauwkeurig tot ongeveer ${Math.round(marge)} m. ${o.uitleg}` });
     }
-    if (!inNL) items.unshift({ naam: "Buiten de Nederlandse landsgrens", niveau: 2, uitleg: "Deze kaart kent alleen Nederlandse zones. Gebruik de dronekaart van het land zelf." });
-    for (const n of natura) if (n.vlakken.some((v) => R.inVlak(lon, lat, v))) items.push({ naam: `Natura 2000: ${n.naam}`, niveau: 1, uitleg: "Hier kunnen extra regels gelden. Vraag het na bij de provincie of de terreinbeheerder." });
+    if (!inNL) items.unshift({ naam: "Buiten de Nederlandse landsgrens", niveau: 2, uitleg: "Deze kaart kent alleen Nederland. Gebruik de dronekaart van dat land." });
+    for (const n of natura) if (n.vlakken.some((v) => R.inVlak(lon, lat, v))) items.push({ naam: `Natura 2000: ${n.naam}`, niveau: 1, uitleg: "Hier kunnen extra regels gelden. Vraag het na bij de provincie of terreinbeheerder." });
     const lijnen = I.toets(infra, lon, lat, k.sub, marge);
     items.push(...lijnen.items);
     items.sort((a, b) => b.niveau - a.niveau);
@@ -149,24 +151,24 @@
     vak.dataset.niveau = n; // vast punt voor de browsertests, los van tekst en opmaak
 
     const kop = el("div", `kop n${n}`), titel = el("strong"), dl = el("dl");
-    titel.append(icoon(n, ""), ["Geen belemmering gevonden", "Let op: eerst controleren", "Niet vliegen"][n]);
+    titel.append(icoon(n, ""), ["Geen belemmering gevonden", "Let op: controleer eerst", "Niet vliegen"][n]);
     const regel = (wat, niveau, tekst) => { const dd = el("dd"); dd.append(icoon(niveau), el("span", "", tekst)); dl.append(el("dt", "", wat), dd); };
     regel("Plek", nz, nz ? oorzaken(items.filter((z) => z.niveau === nz).map((z) => z.naam)) : "Geen beperking gevonden");
-    regel("Weer", nw, !rijen ? (weerfout ? "Niet gecontroleerd" : "Wordt opgehaald...") : nw ? oorzaken(rijen.filter((r) => r.niveau === nw && r.naam !== "Daglicht").map((r, i) => (i && !r.naam.startsWith("Kp") ? weernaam(r).toLowerCase() : weernaam(r)))) : "Binnen de limieten van je drone");
+    regel("Weer", nw, !rijen ? (weerfout ? "Niet gecontroleerd" : "Wordt opgehaald...") : nw ? oorzaken(rijen.filter((r) => r.niveau === nw && r.naam !== "Daglicht").map(weernaam)) : "Binnen de limieten van je drone");
     // Binnen de daglichtperiode volstaan de tijden; anders staat hier wat je moet weten. De volledige uitleg staat onder het weer.
     regel("Licht", licht.niveau, licht.niveau === 2 ? licht.uitleg : licht.niveau ? licht.waarde[0].toUpperCase() + licht.waarde.slice(1) : licht.grens);
     if (uur) dl.append(el("dt", "", "Tijd"), el("dd", "", tijd(moment, { weekday: "long", hour: "2-digit", minute: "2-digit" })));
-    const a = el("a", "", "Doe de laatste controle in GoDrone"); a.href = "https://map.godrone.nl/"; a.target = "_blank"; a.rel = "noopener";
+    const a = el("a", "", "Controleer ook GoDrone"); a.href = "https://map.godrone.nl/"; a.target = "_blank"; a.rel = "noopener";
     kop.append(titel, dl);
     if (weerfout) { const b = el("button", "", "Weer opnieuw ophalen"); b.type = "button"; b.onclick = () => { weerfout = ""; toon(); haalWeer(); }; kop.append(b); }
     kop.append(a); vak.append(kop);
 
     rest.append(el("h2", "", "Op dit punt"));
-    if (!items.length) rest.append(el("p", "stil", "Geen zone uit het officiële bestand, geen Natura 2000-gebied en geen weg, spoor of hoogspanning te dichtbij."));
+    if (!items.length) rest.append(el("p", "stil", "Geen dronezone of Natura 2000-gebied, en ver genoeg van wegen, spoor en hoogspanning."));
     const ul = el("ul", "zones");
     for (const z of items) { const li = el("li"), d = el("div"); d.append(el("b", "", z.naam[0].toUpperCase() + z.naam.slice(1)), el("span", "", z.uitleg)); if (z.id) d.append(el("small", "", ` Zone ${z.id}`)); li.append(icoon(z.niveau, z.niveau ? WOORD[z.niveau] : "Nu niet actief"), d); ul.append(li); }
     rest.append(ul);
-    if (lijnen.dichtbij) rest.append(el("p", "stil", `Verder in de buurt: ${lijnen.dichtbij}.`));
+    if (lijnen.dichtbij) rest.append(el("p", "stil", `In de buurt: ${lijnen.dichtbij}.`));
 
     const weerkop = el("h2", "", "Weer"); if (uren) weerkop.append(el("small", "", tijd(moment, { weekday: "long", hour: "2-digit", minute: "2-digit" }))); rest.append(weerkop);
     if (weerfout) rest.append(el("p", "", weerfout));
@@ -183,17 +185,15 @@
       });
       const tabel = el("table"), tb = el("tbody");
       for (const r of rijen) { const tr = el("tr", r.niveau ? "op" : ""), th = el("th", "", r.naam), s = el("td"); th.scope = "row"; if (r.grens) th.append(el("small", "", r.grens)); s.append(icoon(r.niveau, ["Goed", "Let op", "Niet vliegen"][r.niveau])); tr.append(th, el("td", "", r.waarde), s); tb.append(tr); }
-      tabel.append(tb); rest.append(strook, tabel, el("p", "stil", "Let op begint bij 70% van de windlimiet. Windstoten zijn berekend voor 10 m; hoger zijn ze vaak sterker."));
+      tabel.append(tb); rest.append(strook, tabel, el("p", "stil", "Let op begint bij 70% van de windlimiet. Boven 10 m zijn windstoten vaak sterker."));
       // CC BY 4.0: naam en licentie horen zichtbaar bij de weergegevens.
-      const bron = el("p", "stil"), link = (t, u) => { const l = el("a", "", t); l.href = u; l.target = "_blank"; l.rel = "noopener"; return l; };
-      bron.append("Bron: ", link("Open-Meteo", "https://open-meteo.com/"), " met KNMI-model en regenkans van ECMWF, ", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.nl"), ", hier beoordeeld voor je drone."); rest.append(bron);
+      const bron = el("p", "stil"); bron.append("Bron: ", link("Open-Meteo", "https://open-meteo.com/"), ", met KNMI en ECMWF (", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.nl"), "). Beoordeeld voor jouw drone."); rest.append(bron);
       strook.scrollLeft = schuif;
     }
-    const wet = el("p", "stil", `${licht.uitleg} Buiten de daglichtperiode is vliegen verboden, ook met een knipperlicht op je drone. De tijden zijn in heel Nederland gelijk. `), bron = el("a", "", "Besluit luchtverkeer 2014, artikel 18");
-    bron.href = "https://wetten.overheid.nl/jci1.3:c:BWBR0035899&artikel=18"; bron.target = "_blank"; bron.rel = "noopener"; wet.append(bron, "."); rest.append(wet);
-    rest.append(el("h2", "", "Dit staat niet op de kaart"));
+    const wet = el("p", "stil", "In het donker vliegen is verboden, ook met een knipperlicht ("); wet.append(link("Besluit luchtverkeer 2014, artikel 18", "https://wetten.overheid.nl/jci1.3:c:BWBR0035899&artikel=18"), ")."); rest.append(wet);
+    rest.append(el("h2", "", "Controleer zelf nog"));
     const c = el("ul", "check");
-    for (const t of ["Tijdelijke vliegverboden (NOTAM's) en evenementen", "Een deel van de ondergrondse hoogspanningskabels, en wegen waarvan de snelheid niet bekend is", "Lokale regels, mensen en obstakels ter plekke"]) c.append(el("li", "", t));
+    for (const t of ["Tijdelijke vliegverboden (NOTAM's) en evenementen", "Lokale regels, mensen en obstakels", "Wegen en hoogspanningskabels die op de kaart ontbreken"]) c.append(el("li", "", t));
     rest.append(c);
   }
 
@@ -202,27 +202,27 @@
     e.preventDefault();
     const q = $("plaats").value.trim(), lijst = $("treffers"); lijst.replaceChildren(); meld("");
     if (!q) return;
-    if (/\d/.test(q)) return lijst.append(el("li", "", "Gebruik alleen een plaatsnaam, zonder huisnummer of postcode."));
+    if (/\d/.test(q)) return lijst.append(el("li", "", "Vul alleen een plaatsnaam in, zonder cijfers."));
     try {
       const d = (await json("https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?" + new URLSearchParams({ q, fq: "type:woonplaats", rows: 5, fl: "weergavenaam,centroide_ll" }))).response.docs;
       if (!d.length) lijst.append(el("li", "", "Geen plaats gevonden. Controleer de spelling."));
       for (const p of d) { const li = el("li"), b = el("button", "", p.weergavenaam); b.type = "button"; b.onclick = () => { const [lon, lat] = p.centroide_ll.match(/[\d.]+/g).map(Number); lijst.replaceChildren(); meld(""); kies(lat, lon, 12); $("plaats").value = p.weergavenaam.split(",")[0]; }; li.append(b); lijst.append(li); }
-    } catch { lijst.append(el("li", "", "Zoeken lukt nu niet. Tik de plek aan op de kaart.")); }
+    } catch { lijst.append(el("li", "", "Zoeken lukt nu niet. Tik op de kaart.")); }
   };
   // --- Locatie via de browser ---
   let meldklok;
   function meld(t, kort) { clearTimeout(meldklok); $("melding").textContent = t; $("melding").hidden = !t; if (kort) meldklok = setTimeout(() => meld(""), 6000); }
   function bepaalLocatie() {
-    if (!isSecureContext) return meld("Je locatie werkt alleen via een beveiligde verbinding (https). Tik de plek aan op de kaart.");
-    if (!navigator.geolocation) return meld("Deze browser kan je locatie niet bepalen. Tik de plek aan op de kaart.");
+    if (!isSecureContext) return meld("Je locatie werkt alleen via https. Tik op de kaart.");
+    if (!navigator.geolocation) return meld("Deze browser kan je locatie niet bepalen. Tik op de kaart.");
     $("hier").disabled = true; $("treffers").replaceChildren(); meld("Locatie bepalen...");
     const klaar = () => { $("hier").disabled = false; };
     navigator.geolocation.getCurrentPosition(
       ({ coords: c }) => { klaar(); const m = Math.round(c.accuracy);
         // Een onnauwkeurige locatie blijft gemeld tot je zelf een plek kiest.
-        if (m > 100) meld(`Je locatie is onnauwkeurig: tot ongeveer ${m} m. Tik je plek aan op de kaart voor een beter antwoord.`); else meld(`Locatie gevonden, nauwkeurig tot ongeveer ${m} m.`, true);
+        if (m > 100) meld(`Je locatie is onnauwkeurig: tot ongeveer ${m} m. Tik je plek aan op de kaart.`); else meld(`Locatie gevonden, tot op ongeveer ${m} m.`, true);
         kies(c.latitude, c.longitude, c.accuracy > 2000 ? 11 : 14, c.accuracy); },
-      (f) => { klaar(); meld(f.code === 1 ? "Je hebt geen toestemming gegeven voor je locatie. Zet dit aan in de browserinstellingen of tik de plek aan op de kaart." : "Je locatie is nu niet te bepalen. Probeer het buiten opnieuw of tik de plek aan op de kaart."); },
+      (f) => { klaar(); meld(f.code === 1 ? "De app heeft geen toestemming voor je locatie. Sta dit toe in je browser of tik op de kaart." : "Je locatie is nu niet te bepalen. Probeer het buiten of tik op de kaart."); },
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   }
   $("hier").onclick = bepaalLocatie;
@@ -236,7 +236,7 @@
   $("instellingen").oninput = () => { toonInstellingen(); toon(); clearTimeout(wacht); wacht = setTimeout(tekenZones, 150); };
 
   const oud = (Date.now() - Date.parse(meta.opgehaald)) / 864e5 > 3 || Date.now() > Date.parse(meta.geldigTot);
-  $("versie").textContent = `Zonebestand uitgegeven op ${tijd(new Date(meta.uitgegeven), { dateStyle: "long" })}, opgehaald op ${tijd(new Date(meta.opgehaald), { dateStyle: "long" })}.` + (oud ? " Dit is mogelijk verouderd: gebruik GoDrone tot de zones zijn bijgewerkt." : "");
+  $("versie").textContent = `Zones van ${tijd(new Date(meta.uitgegeven), { dateStyle: "medium" })}, opgehaald op ${tijd(new Date(meta.opgehaald), { dateStyle: "medium" })}.` + (oud ? " Mogelijk verouderd: gebruik GoDrone." : "");
   if (oud) $("versie").className = "oud";
   // Op een breed scherm is er ruimte om alles open te tonen.
   if (matchMedia("(min-width:801px)").matches) $("legenda").open = $("instelvak").open = true;
