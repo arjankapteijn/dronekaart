@@ -1,0 +1,16 @@
+services:
+  dronekaart:
+    image: ghcr.io/arjankapteijn/dronekaart:latest
+    container_name: dronekaart
+    restart: unless-stopped
+    ports:
+      - "8091:8080"
+    # Ververste zones staan alleen in het geheugen; het image bevat een reservekopie.
+    tmpfs:
+      - /data:size=16m,uid=1000,gid=1000,mode=0700
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 384m
+    pids_limit: 64

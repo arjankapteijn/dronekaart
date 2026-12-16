@@ -1,0 +1,7 @@
+{
+  "name": "dronekaart",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node server/server.js", "test": "node test.mjs", "zones": "node update-zones.mjs" },
+  "engines": { "node": ">=24" }
+}

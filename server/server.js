@@ -1,0 +1,59 @@
+// Kleine webserver zonder dependencies. Serveert public/ en ververst de zones dagelijks.
+// Mislukt het verversen, dan blijft de laatste goede versie staan (of die uit het image).
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { extname, join, relative } from "node:path";
+import { gzipSync } from "node:zlib";
+
+const WORTEL = join(import.meta.dirname, ".."), PUBLIC = join(WORTEL, "public"), DATA = process.env.DATA_DIR;
+const DAG = 86_400_000, UUR = 3_600_000;
+const TYPE = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const HEADERS = {
+  "Cache-Control": "no-cache",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "geolocation=(self), camera=(), microphone=()",
+  "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://service.pdok.nl; connect-src 'self' https://api.open-meteo.com https://services.swpc.noaa.gov https://api.pdok.nl; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+};
+
+// Alles staat vooraf in het geheugen: een verzoek kan dus nooit een ander bestand opvragen.
+const bestanden = new Map();
+function laad(pad, inhoud) {
+  const type = TYPE[extname(pad)];
+  if (!type) return;
+  const b = { type, inhoud, etag: `"${createHash("sha256").update(inhoud).digest("base64url").slice(0, 22)}"`, gz: type === "image/png" ? null : gzipSync(inhoud) };
+  bestanden.set(pad, b);
+  if (pad === "/index.html") bestanden.set("/", b);
+}
+for (const f of await readdir(PUBLIC, { recursive: true, withFileTypes: true }))
+  if (f.isFile()) { const p = join(f.parentPath, f.name); laad("/" + relative(PUBLIC, p), await readFile(p)); }
+
+function ververs() {
+  const kind = spawn(process.execPath, [join(WORTEL, "update-zones.mjs")], { stdio: "inherit", env: { PATH: process.env.PATH, DATA_DIR: DATA } });
+  kind.on("error", (e) => console.error("Verversen start niet:", e.message));
+  kind.on("close", async (code) => {
+    let goed = code === 0;
+    if (goed) try { for (const n of ["zones.js", "natuur.js"]) laad("/data/" + n, await readFile(join(DATA, n))); } catch (e) { goed = false; console.error(e.message); }
+    if (!goed) console.error("Zones verversen mislukt; nieuwe poging over een uur.");
+    setTimeout(ververs, goed ? DAG : UUR).unref();
+  });
+}
+
+const server = createServer((req, res) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return res.writeHead(405, { Allow: "GET, HEAD" }).end();
+  const pad = req.url.split("?")[0];
+  if (pad === "/healthz") return res.writeHead(200, { "Content-Type": "text/plain" }).end("ok");
+  const b = bestanden.get(pad);
+  if (!b) return res.writeHead(404, { ...HEADERS, "Content-Type": "text/plain; charset=utf-8" }).end("Niet gevonden");
+  const h = { ...HEADERS, "Content-Type": b.type, ETag: b.etag, Vary: "Accept-Encoding" };
+  if ((req.headers["if-none-match"] ?? "").replaceAll("W/", "").includes(b.etag)) return res.writeHead(304, h).end();
+  const gz = b.gz && /\bgzip\b/.test(req.headers["accept-encoding"] ?? ""), inhoud = gz ? b.gz : b.inhoud;
+  if (gz) h["Content-Encoding"] = "gzip";
+  res.writeHead(200, { ...h, "Content-Length": inhoud.length }).end(req.method === "HEAD" ? undefined : inhoud);
+});
+server.listen(Number(process.env.PORT) || 8080, () => console.log("Dronekaart draait"));
+if (DATA) ververs();
+for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => { server.close(() => process.exit(0)); server.closeAllConnections(); });

@@ -1,0 +1,154 @@
+name: Publish Docker image
+
+# Bouwt het container-image en pusht het naar GitHub Container Registry
+# (ghcr.io). Bij elke push naar main wordt eerst automatisch de volgende
+# semver-tag afgeleid uit de commit-messages (conventional commits:
+# feat -> minor, BREAKING/!-> major, anders patch) en aangemaakt; in
+# diezelfde run wordt meteen het :x.y.z-image gebouwd. Handmatige v*-tags
+# blijven ook gewoon werken.
+# Arcane volgt :latest en werkt de container 's nachts zelf bij.
+on:
+  push:
+    branches: [main]
+    # doc-only commits hoeven geen image te bouwen / versie te bumpen.
+    # NB: path-filters gelden niet voor tag-pushes - releases (v*) bouwen altijd.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+    tags: ['v*']
+
+# nieuwe push op dezelfde branch annuleert een nog lopende build
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+# Restrictieve default voor de GITHUB_TOKEN; jobs vragen expliciet meer aan.
+permissions:
+  contents: read
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # nodig om de auto-versie-tag te pushen
+      packages: write # nodig om naar ghcr.io te pushen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # volledige historie + tags voor de versieberekening
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+        with:
+          node-version: 24
+      # Zonder geslaagde controles geen nieuw image.
+      - run: npm test
+
+      # Leidt de volgende semver-tag af uit de commits sinds de laatste tag
+      # en maakt 'm aan. Draait alleen bij push naar main, niet bij een
+      # handmatige v*-tag-push (dan komt de versie uit de tag zelf, zie meta).
+      # De tag wordt met de GITHUB_TOKEN gepusht; dat triggert deze workflow
+      # bewust NIET opnieuw (GitHub voorkomt die recursie), dus we bouwen het
+      # versie-image in deze run mee.
+      - name: Volgende versie bepalen & taggen
+        id: version
+        if: github.ref_type == 'branch'
+        run: |
+          set -euo pipefail
+          # Laatste v*-tag; leeg bij de allereerste release (nog geen tags).
+          last=$(git describe --tags --match 'v*' --abbrev=0 2>/dev/null || true)
+          if [ -n "$last" ]; then
+            echo "Laatste tag: $last"
+            # Niets te doen als HEAD al een tag heeft.
+            if git describe --tags --exact-match HEAD >/dev/null 2>&1; then
+              echo "HEAD is al getagd - geen nieuwe versie."
+              exit 0
+            fi
+            range="${last}..HEAD"
+          else
+            echo "Nog geen tag - eerste release; alle commits meenemen."
+            range="HEAD"
+          fi
+          msgs=$(git log $range --format='%s%n%b')
+          bump=patch
+          if echo "$msgs" | grep -qE '^(feat)(\(.+\))?(!)?:'; then bump=minor; fi
+          if echo "$msgs" | grep -qE '^[a-zA-Z]+(\(.+\))?!:' || echo "$msgs" | grep -q 'BREAKING CHANGE'; then bump=major; fi
+          ver=${last#v}
+          IFS=. read -r MA MI PA <<< "${ver:-0.0.0}"
+          MA=${MA:-0}; MI=${MI:-0}; PA=${PA:-0}
+          case "$bump" in
+            major) MA=$((MA + 1)); MI=0; PA=0 ;;
+            minor) MI=$((MI + 1)); PA=0 ;;
+            patch) PA=$((PA + 1)) ;;
+          esac
+          new="${MA}.${MI}.${PA}"
+          echo "Bump: $bump  ->  v$new"
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$new" -m "Release v$new"
+          git push origin "v$new"
+          # Changelog uit de commit-onderwerpen sinds de vorige tag. We leiden
+          # dit zelf af (i.p.v. gh --generate-notes) zodat ook commits die
+          # rechtstreeks naar main gaan - zonder PR - in de release belanden.
+          notes="$RUNNER_TEMP/release-notes.md"
+          {
+            echo "## What's Changed"
+            git log $range --no-merges --format='* %s (%h)'
+            echo ""
+            if [ -n "$last" ]; then
+              echo "**Full Changelog**: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${last}...v${new}"
+            fi
+          } > "$notes"
+          {
+            echo "version=$new"
+            echo "major_minor=${MA}.${MI}"
+            echo "notes_file=$notes"
+          } >> "$GITHUB_OUTPUT"
+
+      # Maakt bij een nieuwe auto-versie een GitHub Release aan met het
+      # changelog dat in de vorige stap uit de commits is opgebouwd.
+      # Alleen bij push naar main (dan is version gezet); bij een handmatige
+      # v*-tag kun je desgewenst zelf een release maken.
+      - name: GitHub Release aanmaken
+        if: steps.version.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "v${{ steps.version.outputs.version }}" --notes-file "${{ steps.version.outputs.notes_file }}" --title "v${{ steps.version.outputs.version }}"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in bij ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags & labels bepalen
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch
+            type=sha,format=short
+            # bij push naar main: de zojuist berekende auto-versie
+            type=raw,value=${{ steps.version.outputs.version }},enable=${{ steps.version.outputs.version != '' }}
+            type=raw,value=${{ steps.version.outputs.major_minor }},enable=${{ steps.version.outputs.major_minor != '' }}
+            # bij handmatige v*-tag-push: versie uit de tag zelf
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - name: Bouwen en pushen
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
