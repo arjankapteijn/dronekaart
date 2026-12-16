@@ -22,8 +22,7 @@
 <main>
   <div id="kaartvak">
     <form id="zoek" autocomplete="off" role="search">
-      <div class="rij"><input id="plaats" type="search" aria-label="Plaatsnaam" aria-describedby="zoekhulp" placeholder="Zoek een plaats" maxlength="60" enterkeyhint="search"><button>Zoek</button></div>
-      <p id="zoekhulp">Geen adres of persoonsgegevens invullen.</p>
+      <div class="rij"><input id="plaats" type="search" aria-label="Plaats, wijk of buurt" placeholder="Zoek een plaats" maxlength="60" enterkeyhint="search"><button aria-label="Zoek"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button></div>
     </form>
     <ul id="treffers" aria-live="polite"></ul>
     <button type="button" id="hier"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /><circle cx="12" cy="12" r="6"/></svg><span>Mijn locatie</span></button>
@@ -73,12 +72,12 @@
       <details>
         <summary>Privacy en bronnen</summary>
         <h3>Privacy</h3>
-        <p>Vul geen adressen of persoonsgegevens in.</p>
         <ul>
           <li>Je keuze van drone, hoogte en A2-certificaat blijft in deze browser.</li>
           <li>Je locatie en gekozen plek worden niet bewaard en gaan niet naar de server van deze app.</li>
           <li>Open-Meteo (weer) krijgt je plek, afgerond op ongeveer een kilometer.</li>
-          <li>PDOK (kaart en zoeken) ziet welk kaartdeel je bekijkt en welke plaats je zoekt. Na 'Mijn locatie' is dat je omgeving.</li>
+          <li>PDOK (kaart) ziet welk kaartdeel je bekijkt. Na 'Mijn locatie' is dat je omgeving.</li>
+          <li>Wat je zoekt, blijft in je browser.</li>
           <li>NOAA (zonnestorm) krijgt geen locatie.</li>
           <li>Deze site en deze drie diensten zien je IP-adres.</li>
         </ul>
@@ -87,7 +86,7 @@
           <li>Zones: ministerie van IenW</li>
           <li>Natuur: RVO via PDOK</li>
           <li>Kaart en landsgrens: Kadaster via PDOK (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>; landsgrens vereenvoudigd)</li>
-          <li>Plaatsen: PDOK</li>
+          <li>Plaatsen, wijken en buurten: Kadaster via PDOK (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>; bewerkt tot punten)</li>
           <li>Wegen: Rijkswaterstaat</li>
           <li>Spoor, hoogspanning en autowegen: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bijdragers</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>)</li>
           <li>Weer: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> met KNMI-model en regenkans van ECMWF (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>)</li>
@@ -105,6 +104,7 @@
 <script src="daglicht.js"></script>
 <script src="regels.js"></script>
 <script src="infrastructuur.js"></script>
+<script src="zoeken.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

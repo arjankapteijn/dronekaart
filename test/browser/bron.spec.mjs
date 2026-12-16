@@ -26,7 +26,7 @@ test("dronezones: het ophaalscript en de regels kennen de actuele bron nog", () 
   } finally { rmSync(data, { recursive: true, force: true }); }
 });
 
-test("plaatszoeker, weer en Kp-index: de app krijgt wat die verwacht", async ({ page }) => {
+test("weer en Kp-index: de app krijgt wat die verwacht", async ({ page }) => {
   const antwoord = (host) => page.waitForResponse((r) => new URL(r.url()).hostname === host, { timeout: 60_000 });
   await page.goto("/");
   await page.locator("#plaats").fill("Utrecht");
