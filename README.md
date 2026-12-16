@@ -28,7 +28,14 @@ De grenzen voor 'Let op' (70% van de windlimiet, minder dan 5 km zicht) zijn eig
 Niet op de kaart: NOTAM's, evenementen, spoorlijnen, hoogspanningslijnen en wegen vanaf 80 km/u.
 
 ## Privacy
-Geen account, cookies of statistieken. Locaties gaan niet naar deze server. De weerdienst krijgt een punt dat op ongeveer een kilometer is afgerond; de kaartdienst ziet welk kaartdeel je bekijkt.
+Geen account, cookies of statistieken. Je keuze van drone, hoogte en A2-certificaat blijft in je browser. Je locatie en gekozen punt worden niet bewaard en gaan niet naar deze server.
+
+Je browser haalt gegevens ook rechtstreeks op bij andere diensten:
+- **Open-Meteo** (weer) krijgt een punt dat op ongeveer een kilometer is afgerond.
+- **PDOK** (kaart en zoeken) ziet welk kaartdeel je bekijkt en op welke plaatsnaam je zoekt. Na 'Mijn locatie' is dat kaartdeel je omgeving.
+- **NOAA** (Kp-index) krijgt geen locatie.
+
+Deze site en deze drie diensten zien je IP-adres.
 
 ## Draaien
 `docker compose up -d` met [compose.yaml](compose.yaml), achter een reverse proxy met https (nodig voor de locatie). De container ververst de zones elke dag zelf.
