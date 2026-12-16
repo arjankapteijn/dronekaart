@@ -5,6 +5,12 @@ async function zoek(page, plaats) {
   await page.locator("#plaats").fill(plaats);
   await page.locator("#plaats").press("Enter");
 }
+// De echte zones, met een andere ophaaldatum.
+const zonesVan = (context, opgehaald) => context.route("**/data/zones.json", async (route) => {
+  const r = await route.fetch(), zones = await r.json();
+  zones.meta.opgehaald = opgehaald();
+  await route.fulfill({ response: r, json: zones });
+});
 
 test("locatie toegestaan: oordeel op je eigen plek, weer op een afgerond punt", async ({ page, context, nep }) => {
   await staOp(context, PLEK.domplein);
@@ -24,18 +30,18 @@ test("locatie geweigerd: uitleg, en de kaart aantikken werkt nog", async ({ page
   await verwachtNiveau(page, /[012]/);
 });
 
-test("zones van meer dan drie dagen oud: de app waarschuwt", async ({ page, context }) => {
+test("zones van meer dan drie dagen oud: de app waarschuwt en is niet meer groen", async ({ page, context }) => {
   let dagen = 2;
-  await context.route("**/data/zones.js", async (route) => {
-    const r = await route.fetch(), opgehaald = new Date(NU.getTime() - dagen * 864e5).toISOString();
-    await route.fulfill({ response: r, body: (await r.text()).replace(/"opgehaald":"[^"]+"/, `"opgehaald":"${opgehaald}"`) });
-  });
+  await staOp(context, PLEK.domplein);
+  await zonesVan(context, () => new Date(NU.getTime() - dagen * 864e5).toISOString());
   await page.goto("/");
   await expect(page.locator("#versie")).toContainText("opgehaald op");
   await expect(page.locator("#versie")).not.toContainText("verouderd");
+  await verwachtNiveau(page, 0);
   dagen = 4;
   await page.reload();
   await expect(page.locator("#versie")).toContainText("verouderd");
+  await verwachtNiveau(page, 1);
 });
 
 test("onnauwkeurige locatie: waarschuwt voor een zone binnen de foutmarge", async ({ page, context }) => {
@@ -84,6 +90,57 @@ test("zoeken: suggesties tijdens het typen, en de zoektekst gaat nergens heen", 
   await expect(page.locator("#treffers")).toContainText("Niets gevonden");
   expect(naarBuiten.filter((u) => /domp|voorbeeldstraat/i.test(u))).toEqual([]);
   expect(nep.verzoeken.filter((u) => u.hostname === "api.pdok.nl")).toEqual([]);
+});
+
+test("laden de zones niet, dan zegt de app dat", async ({ page, context, nep }) => {
+  nep.scriptfoutMag = true;
+  await context.route("**/data/zones.json", (route) => route.fulfill({ status: 503 }));
+  await page.goto("/");
+  await expect(page.locator("#oordeel")).toContainText("De dronezones laden lukt niet");
+});
+
+test("A3: de app wijst op de afstand tot bebouwing en is nooit groen", async ({ page, context }) => {
+  await staOp(context, PLEK.domplein);
+  await page.goto("/");
+  await verwachtNiveau(page, 0);
+  await page.locator("#instelvak").evaluate((e) => { e.open = true; });
+  await page.locator("#drone").selectOption("mavic-3-pro");
+  await verwachtNiveau(page, 1);
+  await expect(page.locator("#details")).toContainText("150 m van woon-");
+  await page.locator("#a2").check();
+  await verwachtNiveau(page, 0);
+});
+
+test("net buiten een natuurgebied of net binnen de landsgrens: let op", async ({ page, context }) => {
+  // Een vierkant gebied en een grens op ongeveer 14 m van het Domplein.
+  const { latitude: y, longitude: x } = PLEK.domplein, vak = (w, o) => [[[w, y - 0.1], [o, y - 0.1], [o, y + 0.1], [w, y + 0.1], [w, y - 0.1]]];
+  await context.route("**/data/natuur.json", (route) => route.fulfill({ json: { natura: [{ naam: "Voorbeeld", vlakken: [vak(x + 0.0002, x + 0.1)] }], grens: [vak(x - 0.0002, x + 0.2)] } }));
+  await staOp(context, PLEK.domplein, 5);
+  await page.goto("/");
+  await verwachtNiveau(page, 1);
+  await expect(page.locator("#details")).toContainText("Natura 2000: Voorbeeld");
+  await expect(page.locator("#details")).toContainText("Vlak bij de landsgrens");
+});
+
+test("de app blijft open tot het donker is: het oordeel gaat mee", async ({ page, context, nep }) => {
+  const later = async (tijd) => { await page.clock.setFixedTime(new Date(tijd)); await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); };
+  nep.begin = "2026-12-16T15:00:00Z";
+  await page.clock.setFixedTime(new Date("2026-12-16T15:30:00Z"));
+  await staOp(context, PLEK.domplein);
+  await page.goto("/");
+  await expect(page.locator("#oordeel")).toContainText("Land voor 16:43");
+  await verwachtNiveau(page, 1);
+  await later("2026-12-16T15:50:00Z"); // zelfde uur, net te laat
+  await expect(page.locator("#oordeel")).toContainText("Te donker");
+  await verwachtNiveau(page, 2);
+  const weer = () => nep.verzoeken.filter((u) => u.hostname === "api.open-meteo.com").length;
+  expect(weer()).toBe(1);
+  nep.begin = "2026-12-17T11:00:00Z";
+  await page.clock.setFixedTime(new Date("2026-12-17T11:10:00Z"));
+  await page.locator("#hoogte").evaluate((e) => { e.value = 60; e.dispatchEvent(new Event("input", { bubbles: true })); });
+  await later("2026-12-17T11:10:00Z"); // een nieuw uur: ook nieuw weer
+  await verwachtNiveau(page, 0);
+  expect(weer()).toBe(2);
 });
 
 test("vlieghoogte aanpassen verandert het oordeel", async ({ page, context }) => {
@@ -219,14 +276,11 @@ test.describe("service worker", () => {
   test("online: nieuwe zones gaan voor de bewaarde", async ({ page, context }) => {
     await page.goto("/");
     await geinstalleerd(page);
-    const opgehaald = () => page.evaluate(() => window.ZONES.meta.opgehaald);
-    const nieuw = NU.toISOString();
-    expect(await opgehaald()).not.toBe(nieuw);
-    await context.route("**/data/zones.js", async (route) => {
-      const r = await route.fetch();
-      await route.fulfill({ response: r, body: (await r.text()).replace(/"opgehaald":"[^"]+"/, `"opgehaald":"${nieuw}"`) });
-    });
+    const versie = page.locator("#versie"), eergisteren = /opgehaald op 14\sdec/;
+    await expect(versie).toContainText("opgehaald op");
+    await expect(versie).not.toContainText(eergisteren);
+    await zonesVan(context, () => "2026-12-14T12:00:00Z");
     await page.reload();
-    expect(await opgehaald()).toBe(nieuw);
+    await expect(versie).toContainText(eergisteren);
   });
 });

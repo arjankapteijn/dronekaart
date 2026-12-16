@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 
-const HIER = import.meta.dirname, OUD = "window.ZONES={\"zones\":[]};\n", OUD_NATUUR = "window.NATUUR={\"natura\":[],\"grens\":[]};\n";
+const HIER = import.meta.dirname, OUD = '{"zones":[]}\n', OUD_NATUUR = '{"natura":[],"grens":[]}\n';
 const voorbeeld = (naam) => readFile(join(HIER, "voorbeeld", naam), "utf8");
 const gebied = { type: "Polygon", coordinates: [[[5, 52], [5.1, 52], [5.1, 52.1], [5, 52.1], [5, 52]]] };
 
@@ -41,18 +41,18 @@ async function haalOp(t, bron, { vorig = OUD, vorigeNatuur = OUD_NATUUR, opties 
   const nepbron = join(map, "nepbron.json"), data = join(map, "data");
   await mkdir(data);
   await writeFile(nepbron, JSON.stringify(bron));
-  await writeFile(join(data, "zones.js"), vorig);
-  await writeFile(join(data, "natuur.js"), vorigeNatuur);
+  await writeFile(join(data, "zones.json"), vorig);
+  await writeFile(join(data, "natuur.json"), vorigeNatuur);
   const { status, stderr } = spawnSync(process.execPath, ["--import", pathToFileURL(join(HIER, "nepbron.mjs")).href, join(HIER, "../update-zones.mjs"), ...opties],
     { encoding: "utf8", env: { PATH: process.env.PATH, DATA_DIR: data, NEPBRON: nepbron } });
-  const lees = async (naam) => { const window = {}; new Function("window", await readFile(join(data, naam), "utf8"))(window); return window; };
-  return { status, stderr, lees, bestanden: await readdir(data), zonesjs: await readFile(join(data, "zones.js"), "utf8"), natuurjs: await readFile(join(data, "natuur.js"), "utf8") };
+  const lees = async (naam) => JSON.parse(await readFile(join(data, naam), "utf8"));
+  return { status, stderr, lees, bestanden: await readdir(data), zonesbestand: await readFile(join(data, "zones.json"), "utf8"), natuurbestand: await readFile(join(data, "natuur.json"), "utf8") };
 }
 
 test("ontleedt cirkels, vlakken met gaten, voeten, taal en tijden", async (t) => {
   const r = await haalOp(t, await geldigeBron());
   assert.equal(r.status, 0, r.stderr);
-  const { ZONES } = await r.lees("zones.js"), { NATUUR } = await r.lees("natuur.js");
+  const ZONES = await r.lees("zones.json"), NATUUR = await r.lees("natuur.json");
   const [cirkel, vlak] = ZONES.zones;
   assert.deepEqual(cirkel.cirkel, [5.677222, 53.451667, 3000]);
   assert.equal(cirkel.naam, "Nabij vliegveld");
@@ -65,7 +65,7 @@ test("ontleedt cirkels, vlakken met gaten, voeten, taal en tijden", async (t) =>
   assert.equal(ZONES.meta.geldigTot, OVER_EEN_JAAR);
   assert.equal(NATUUR.natura[0].naam, "Voorbeeldgebied");
   assert.equal(NATUUR.grens.length, 1);
-  assert.deepEqual(r.bestanden.sort(), ["natuur.js", "zones.js"], "geen tijdelijke bestanden over");
+  assert.deepEqual(r.bestanden.sort(), ["natuur.json", "zones.json"], "geen tijdelijke bestanden over");
 });
 
 const zones = (b) => b["fileid=20"].body, pagina = (b) => b["luchtvaartindetoekomst.nl"];
@@ -104,9 +104,9 @@ for (const [naam, verander, melding] of WEIGER)
     const r = await haalOp(t, bron);
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, melding);
-    assert.equal(r.zonesjs, OUD);
-    assert.equal(r.natuurjs, OUD_NATUUR);
-    assert.deepEqual(r.bestanden.sort(), ["natuur.js", "zones.js"]);
+    assert.equal(r.zonesbestand, OUD);
+    assert.equal(r.natuurbestand, OUD_NATUUR);
+    assert.deepEqual(r.bestanden.sort(), ["natuur.json", "zones.json"]);
   });
 
 const OUDSTE = "2026-11-18T11:12:17Z", LAATSTE = "2026-11-19T08:13:03Z", laatste = (b) => b["amazonaws.com/"].body;
@@ -131,7 +131,7 @@ for (const [naam, verander, uitgegeven, site, melding] of KIES)
     verander(bron);
     const r = await haalOp(t, bron);
     assert.equal(r.status, 0, r.stderr);
-    const { meta } = (await r.lees("zones.js")).ZONES;
+    const { meta } = (await r.lees("zones.json"));
     assert.equal(Date.parse(meta.uitgegeven), Date.parse(uitgegeven));
     assert.ok(new URL(meta.bron).hostname.endsWith(site), meta.bron);
     if (melding) assert.match(r.stderr, melding); else assert.equal(r.stderr, "");
@@ -143,22 +143,22 @@ test("beide sites vallen uit: de vorige zones blijven staan", async (t) => {
   const r = await haalOp(t, bron);
   assert.notEqual(r.status, 0);
   for (const site of [NIEUW, "luchtvaartindetoekomst.nl"]) assert.ok(r.stderr.includes(site), "noemt " + site);
-  assert.deepEqual([r.zonesjs, r.natuurjs], [OUD, OUD_NATUUR]);
+  assert.deepEqual([r.zonesbestand, r.natuurbestand], [OUD, OUD_NATUUR]);
 });
 
 test("zet geen ouder bestand terug als de site met het nieuwste uitvalt", async (t) => {
-  const bron = await tweeBronnen(), vorig = (uitgegeven) => ({ vorig: `window.ZONES=${JSON.stringify({ meta: { uitgegeven }, zones: [] })};\n` });
+  const bron = await tweeBronnen(), vorig = (uitgegeven) => ({ vorig: JSON.stringify({ meta: { uitgegeven }, zones: [] }) });
   bron[NIEUW].status = 503;
   const ouder = await haalOp(t, bron, vorig(LAATSTE));
   assert.notEqual(ouder.status, 0);
   assert.match(ouder.stderr, /ouder dan de vorige versie/);
-  assert.equal(ouder.zonesjs, vorig(LAATSTE).vorig);
+  assert.equal(ouder.zonesbestand, vorig(LAATSTE).vorig);
   assert.equal((await haalOp(t, bron, vorig(OUDSTE))).status, 0, "hetzelfde bestand opnieuw ophalen mag");
 });
 
 test("weigert veel minder zones of natuurgebieden dan de vorige keer, tenzij je dat zelf toestaat", async (t) => {
   const leeg = (n) => Array.from({ length: n }, () => ({})), bron = await geldigeBron(), nu = zones(bron).features.length;
-  const vorig = (n) => ({ vorig: `window.ZONES=${JSON.stringify({ zones: leeg(n) })};\n` }), natuur = { vorigeNatuur: `window.NATUUR=${JSON.stringify({ natura: leeg(2), grens: leeg(1) })};\n` };
+  const vorig = (n) => ({ vorig: JSON.stringify({ zones: leeg(n) }) }), natuur = { vorigeNatuur: JSON.stringify({ natura: leeg(2), grens: leeg(1) }) };
   const minder = await haalOp(t, bron, vorig(Math.ceil(nu / 0.9) + 1));
   assert.notEqual(minder.status, 0);
   assert.match(minder.stderr, /minder zones/i);
@@ -172,12 +172,20 @@ test("vergelijkt met de zones uit het image als er nog geen vorige versie is", a
   assert.match(r.stderr, /minder zones/i);
 });
 
+test("een hoogte boven zeeniveau telt als vanaf de grond, zodat de zone niet wegvalt", async (t) => {
+  const bron = await geldigeBron();
+  zones(bron).features[1].geometry.layer.lowerReference = "AMSL";
+  const r = await haalOp(t, bron);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal((await r.lees("zones.json")).zones[1].onder, 0);
+});
+
 test("een zone zonder naam krijgt een naam, zodat de app de uitleg kan tonen", async (t) => {
   const bron = await geldigeBron();
   zones(bron).features[0].properties.name = [];
   const r = await haalOp(t, bron);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal((await r.lees("zones.js")).ZONES.zones[0].naam, "Naamloze zone");
+  assert.equal((await r.lees("zones.json")).zones[0].naam, "Naamloze zone");
 });
 
 test("een vreemde pagina laat het zoeken naar de link niet vastlopen", async (t) => {

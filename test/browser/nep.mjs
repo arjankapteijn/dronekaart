@@ -11,10 +11,10 @@ export const PLEK = {
   deventer: { latitude: 52.2515, longitude: 6.1606 }, // Brink: geen zone, wel een op ongeveer 240 m
 };
 
-const UREN = 36, begin = NU / 1000;
-const weer = (stoot) => {
+const UREN = 36;
+const weer = ({ stoot, begin }) => {
   const vast = { temperature_2m: 15, precipitation: 0, precipitation_probability: 0, visibility: 20000, wind_speed_10m: 10, wind_speed_80m: 12, wind_speed_100m: 13, wind_speed_120m: 14, wind_gusts_10m: stoot };
-  const hourly = { time: Array.from({ length: UREN }, (_, i) => begin + i * 3600) };
+  const hourly = { time: Array.from({ length: UREN }, (_, i) => Date.parse(begin) / 1000 + i * 3600) };
   for (const [k, v] of Object.entries(vast)) hourly[k] = Array(UREN).fill(v);
   return { hourly };
 };
@@ -25,21 +25,21 @@ const plaatsen = { gemeenten: [["Voorbeeld", "Utrecht"]], lijst: Object.entries(
 export const test = basis.extend({
   // Elke test krijgt `nep`: pas de antwoorden aan en lees terug wat er naar buiten ging.
   nep: [async ({ context, page }, use) => {
-    const nep = { offline: false, weerLukt: true, stoot: 15, verzoeken: [] }, fouten = [];
+    const nep = { offline: false, weerLukt: true, stoot: 15, begin: NU, verzoeken: [] }, fouten = [];
     await context.route((url) => url.hostname !== "127.0.0.1", (route) => {
       const url = new URL(route.request().url());
       if (nep.offline) return route.abort("internetdisconnected");
       nep.verzoeken.push(url);
-      if (url.hostname === "api.open-meteo.com") return nep.weerLukt ? route.fulfill({ json: weer(nep.stoot) }) : route.fulfill({ status: 503 });
+      if (url.hostname === "api.open-meteo.com") return nep.weerLukt ? route.fulfill({ json: weer(nep) }) : route.fulfill({ status: 503 });
       if (url.hostname === "services.swpc.noaa.gov") return route.fulfill({ json: kp });
       return route.abort();
     });
-    await context.route("**/data/plaatsen.js", (route) => route.fulfill({ contentType: "text/javascript", body: `window.PLAATSEN=${JSON.stringify(plaatsen)};` }));
+    await context.route("**/data/plaatsen.json", (route) => route.fulfill({ json: plaatsen }));
     page.on("pageerror", (e) => fouten.push(e.message));
     page.on("console", (m) => { if (/content security policy/i.test(m.text())) fouten.push(m.text()); });
     await page.clock.setFixedTime(NU);
     await use(nep);
-    expect(fouten, "geen scriptfouten of geblokkeerde onderdelen").toEqual([]);
+    if (!nep.scriptfoutMag) expect(fouten, "geen scriptfouten of geblokkeerde onderdelen").toEqual([]);
   }, { auto: true }],
 });
 

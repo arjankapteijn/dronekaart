@@ -4,13 +4,13 @@ import { expect, PLEK, staOp, test, verwachtNiveau } from "./nep.mjs";
 const plek = (page) => page.locator("dt", { hasText: "Plek" }).locator("+ dd");
 
 test("zonder gegevens over wegen, spoor en hoogspanning: nooit groen, daarna hersteld", async ({ page, context }) => {
-  await context.route("**/data/infra.js", (route) => route.fulfill({ status: 404, contentType: "text/plain", body: "Niet gevonden" }));
+  await context.route("**/data/infra.json", (route) => route.fulfill({ status: 404, contentType: "text/plain", body: "Niet gevonden" }));
   await staOp(context, PLEK.domplein);
   await page.goto("/");
   await expect(plek(page)).toContainText("Spoor, hoogspanning en wegen niet gecontroleerd");
   await verwachtNiveau(page, 1);
   // Een nieuw gekozen punt laadt het bestand opnieuw.
-  await context.unroute("**/data/infra.js");
+  await context.unroute("**/data/infra.json");
   await page.locator("#hier").click();
   await verwachtNiveau(page, 0);
 });

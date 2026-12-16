@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node server/server.js",
-    "test": "node --test test.mjs \"test/*.test.mjs\"",
+    "test": "node --test \"test/*.test.mjs\"",
     "test:browser": "playwright test --project=app",
     "test:bron": "playwright test --project=bron",
     "zones": "node update-zones.mjs",

@@ -1,15 +1,14 @@
 // Maakt de plaatsenlijst voor het zoekveld: plaatsen, dorpen, gehuchten, wijken en buurten met een punt in de bebouwing.
-// Gebruik: node update-plaatsen.mjs   (schrijft public/data/plaatsen.js; download van ongeveer 150 MB)
+// Gebruik: node update-plaatsen.mjs   (schrijft public/data/plaatsen.json; download van ongeveer 150 MB)
 // Bron: TOP10NL en Bestuurlijke Gebieden van het Kadaster, via PDOK (CC BY 4.0).
-// Verdachte gegevens worden geweigerd: dan blijft de vorige goede versie staan. Echt veel minder? Draai met --minder-mag.
-import { readFile, rename, writeFile } from "node:fs/promises";
+// Verdachte gegevens worden geweigerd: dan blijft de vorige goede versie staan.
 import { join } from "node:path";
-import { gzipSync } from "node:zlib";
-import "./public/regels.js";
-import "./public/zoeken.js";
+import { bewaar, controleerAantal, haalJson, IMAGE, leesJson, minderMag } from "./bron.mjs";
+import { inVlak } from "./public/meetkunde.js";
+import { lees, zoek } from "./public/zoeken.js";
 
-const DOEL = join(import.meta.dirname, "public/data/plaatsen.js");
-const API = "https://api.pdok.nl/", { inVlak } = REGELS;
+const DOEL = join(IMAGE, "plaatsen.json");
+const API = "https://api.pdok.nl/";
 const WIJK = new Set(["wijk", "buurt", "stadsdeel", "deelkern"]);
 // Gangbare naam die niet in de bron staat.
 const ROEPNAAM = { "'s-Hertogenbosch": "Den Bosch" };
@@ -58,13 +57,13 @@ export function maakLijst(gebieden, gemeenten) {
 
 // Openbare plekken die binnen zoveel kilometer van de gevonden plaats moeten liggen. Drie ervan liggen aan het water.
 const PLEKKEN = [["Lelystad", 5.473, 52.509, 2.5], ["Urk", 5.603, 52.663, 1.5], ["Enkhuizen", 5.283, 52.704, 2], ["Utrecht", 5.121, 52.091, 3], ["Maastricht", 5.69, 50.85, 3], ["Den Bosch", 5.304, 51.69, 3], ["Ljouwert", 5.798, 53.201, 3], ["Schiphol", 4.761, 52.31, 4]];
-export function controleer(nieuw, vorig, { minderMag = false } = {}) {
-  const lijst = ZOEKEN.lees(nieuw);
+export function controleer(nieuw, vorig, { mag = minderMag } = {}) {
+  const lijst = lees(nieuw);
   for (const p of lijst) if (!p.bij || !(p.lon > 3 && p.lon < 7.3 && p.lat > 50.7 && p.lat < 53.6)) throw new Error(`Onjuiste plaats: ${p.naam} (${p.lon}, ${p.lat})`);
   if (lijst.length < 12000) throw new Error(`Onverwacht weinig plaatsen (${lijst.length}); niet overgenomen.`);
-  if (vorig && lijst.length < vorig.lijst.length * 0.9 && !minderMag) throw new Error(`Veel minder plaatsen dan in de vorige versie (${lijst.length} in plaats van ${vorig.lijst.length}); niet overgenomen.`);
+  controleerAantal("plaatsen", lijst.length, vorig?.lijst.length, mag);
   for (const [naam, lon, lat, km] of PLEKKEN) {
-    const [p] = ZOEKEN.zoek(lijst, naam, 1), d = p ? Math.hypot((p.lon - lon) * 68, (p.lat - lat) * 111) : Infinity;
+    const [p] = zoek(lijst, naam, 1), d = p ? Math.hypot((p.lon - lon) * 68, (p.lat - lat) * 111) : Infinity;
     if (!(d <= km)) throw new Error(`${naam} ligt niet waar het hoort (${d.toFixed(1)} km ernaast); niet overgenomen.`);
   }
 }
@@ -72,11 +71,9 @@ export function controleer(nieuw, vorig, { minderMag = false } = {}) {
 async function haalAlles(pad) {
   const uit = [];
   for (let url = `${API}${pad}/items?f=json&limit=1000`; url; ) {
-    // Alleen de bron zelf, geen doorverwijzingen.
+    // De link naar de volgende bladzijde komt uit de bron zelf: blijf op deze host.
     if (!url.startsWith(API)) throw new Error("Onverwachte link: " + url);
-    const r = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(120000) });
-    if (!r.ok) throw new Error(`${r.status} bij ${url}`);
-    const d = await r.json();
+    const d = await haalJson(url, 60);
     uit.push(...d.features);
     if (uit.length > 50000) throw new Error("Onverwacht veel gebieden bij " + pad);
     url = d.links?.find((l) => l.rel === "next")?.href;
@@ -91,11 +88,7 @@ if (import.meta.main) {
   const gebieden = [...(await haalAlles("brt/top10nl/ogc/v1/collections/plaats_vlak")), ...(await haalAlles("brt/top10nl/ogc/v1/collections/plaats_multivlak"))];
   const peildatum = gebieden.map((g) => g.properties.tijdstipregistratie ?? "").sort().at(-1).slice(0, 10);
   const nieuw = { meta: { peildatum, licentie: "Kadaster (TOP10NL en Bestuurlijke Gebieden) via PDOK, CC BY 4.0, bewerkt tot punten" }, gemeenten: gemeenten.map((g) => [g.naam, g.provincie]), lijst: maakLijst(gebieden, gemeenten) };
-  let vorig = null;
-  try { vorig = JSON.parse((await readFile(DOEL, "utf8")).replace(/^window\.\w+=/, "").replace(/;\s*$/, "")); } catch (e) { if (e.code !== "ENOENT") throw e; }
-  controleer(nieuw, vorig, { minderMag: process.argv.includes("--minder-mag") });
-  const inhoud = `window.PLAATSEN=${JSON.stringify(nieuw)};\n`;
-  await writeFile(DOEL + ".tmp", inhoud);
-  await rename(DOEL + ".tmp", DOEL);
-  console.log(`Opgeslagen: ${nieuw.lijst.length} plaatsen, stand ${peildatum}, ${Math.round(inhoud.length / 1024)} KB, ingepakt ${Math.round(gzipSync(inhoud).length / 1024)} KB.`);
+  controleer(nieuw, await leesJson(DOEL));
+  await bewaar(DOEL, nieuw);
+  console.log(`Opgeslagen: ${nieuw.lijst.length} plaatsen, stand ${peildatum}.`);
 }

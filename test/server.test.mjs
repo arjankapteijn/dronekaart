@@ -1,7 +1,7 @@
 // Start de echte server als los proces op een vaste testpoort.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,6 +42,11 @@ test("de app", async (t) => {
     for (const { src } of manifest.icons) assert.equal((await vraag("/" + src)).headers["content-type"], "image/png", src);
   });
 
+  await t.test("de serviceworker bewaart alles wat de app zonder internet nodig heeft", async () => {
+    const sw = String((await vraag("/sw.js")).inhoud), bestanden = await readdir(join(WORTEL, "public"), { recursive: true });
+    for (const f of bestanden.filter((f) => /\.(js|json|css|webmanifest)$/.test(f) && f !== "sw.js")) assert.ok(sw.includes(`"${f}"`), f);
+  });
+
   await t.test("geeft niets buiten public/", async () => {
     for (const pad of ["/package.json", "/server/server.js", "/../package.json", "/%2e%2e/package.json", "/data/../../package.json", "/..%2fpackage.json", "/.git/config", "/bestaat-niet"])
       assert.equal((await vraag(pad)).status, 404, pad);
@@ -66,11 +71,11 @@ test("de app", async (t) => {
   });
 
   await t.test("comprimeert als de browser dat kan, met dezelfde inhoud", async () => {
-    const gewoon = await vraag("/data/zones.js"), gz = await vraag("/data/zones.js", { headers: { "Accept-Encoding": "gzip, br" } });
+    const gewoon = await vraag("/data/zones.json"), gz = await vraag("/data/zones.json", { headers: { "Accept-Encoding": "gzip, br" } });
     assert.equal(gewoon.headers["content-encoding"], undefined);
     assert.equal(gz.headers["content-encoding"], "gzip");
     assert.deepEqual(gunzipSync(gz.inhoud), gewoon.inhoud);
-    assert.deepEqual(gewoon.inhoud, await readFile(join(WORTEL, "public/data/zones.js")));
+    assert.deepEqual(gewoon.inhoud, await readFile(join(WORTEL, "public/data/zones.json")));
   });
 
   await t.test("stuurt een ongewijzigd bestand niet opnieuw", async () => {
@@ -87,11 +92,11 @@ test("een mislukte verversing laat de laatste goede zones staan, een latere pogi
   const map = await mkdtemp(join(tmpdir(), "dronekaart-")), data = join(map, "volume"), stap = join(map, "stap.json");
   t.after(() => rm(map, { recursive: true, force: true }));
   await Promise.all([mkdir(join(map, "public/data"), { recursive: true }), mkdir(data), cp(join(WORTEL, "server"), join(map, "server"), { recursive: true }), cp(join(WORTEL, "package.json"), join(map, "package.json"))]);
-  await Promise.all(["zones.js", "natuur.js"].map((n) => writeFile(join(map, "public/data", n), "uit het image")));
+  await Promise.all(["zones.json", "natuur.json"].map((n) => writeFile(join(map, "public/data", n), "uit het image")));
   await writeFile(join(map, "update-zones.mjs"), `
     import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
     const { inhoud, code } = JSON.parse(readFileSync(${JSON.stringify(stap)}));
-    for (const n of ["zones.js", "natuur.js"]) writeFileSync(process.env.DATA_DIR + "/" + n, inhoud);
+    for (const n of ["zones.json", "natuur.json"]) writeFileSync(process.env.DATA_DIR + "/" + n, inhoud);
     appendFileSync(${JSON.stringify(stap + ".log")}, inhoud + "\\n");
     process.exitCode = code;`);
   // De server wacht een uur of een dag tot de volgende poging; hier hooguit 50 ms.
@@ -99,7 +104,7 @@ test("een mislukte verversing laat de laatste goede zones staan, een latere pogi
   await writeFile(snel, "const echt = setTimeout; globalThis.setTimeout = (f, ms) => echt(f, Math.min(ms, 50));");
   const doe = (inhoud, code) => writeFile(stap, JSON.stringify({ inhoud, code }));
   const pogingen = async (inhoud) => (await readFile(stap + ".log", "utf8").catch(() => "")).split("\n").filter((r) => r === inhoud).length;
-  const zones = async () => String((await vraag("/data/zones.js")).inhoud);
+  const zones = async () => String((await vraag("/data/zones.json")).inhoud);
 
   await doe("kapot", 1);
   t.after(await start(map, ["--import", snel], { DATA_DIR: data }));

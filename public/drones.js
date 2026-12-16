@@ -1,5 +1,5 @@
 // Overgenomen van de specificatiepagina's op dji.com (december 2026). Wind in m/s, temperatuur in °C.
-window.DRONES = [
+export default [
   // Van voor de C-labels. Lichter dan 250 g, dus toch subcategorie A1.
   { id: "mavic-mini", naam: "DJI Mavic Mini", klasse: "geen", gewicht: "249 g", wind: 8, tmin: 0, tmax: 40 },
   { id: "neo", naam: "DJI Neo", klasse: "C0", gewicht: "135 g", wind: 8, tmin: -10, tmax: 40 },

@@ -1,10 +1,10 @@
 // Controleert dat het ophaalscript verdachte gegevens over wegen, spoor en hoogspanning weigert.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { IMAGE, leesJson } from "../bron.mjs";
 import { controleer } from "../update-infra.mjs";
 
-const DATA = JSON.parse((await readFile(new URL("../public/data/infra.js", import.meta.url), "utf8")).replace(/^window\.INFRADATA=/, "").replace(/;\s*$/, ""));
+const DATA = await leesJson(IMAGE + "/infra.json");
 const nu = Date.parse(DATA.meta.osm), met = (deel) => ({ ...DATA, ...deel }), lijnen = (deel) => met({ lijnen: { ...DATA.lijnen, ...deel } });
 const weigert = (data, reden, vorig = null, opties = {}) => assert.throws(() => controleer(data, vorig, { nu, ...opties }), reden);
 
@@ -14,8 +14,8 @@ test("veel minder dan verwacht", () => weigert(lijnen({ spoor: DATA.lijnen.spoor
 test("ruim een tiende minder dan de vorige versie, tenzij dat mag", () => {
   // De vorige versie had duizenden kilometers weg meer: een lijn die steeds een graad heen en weer gaat.
   const vorig = lijnen({ weg: [...DATA.lijnen.weg, [0, 0, ...Array.from({ length: 100 }, (_, i) => [i % 2 ? 1e5 : -1e5, 0]).flat()]] });
-  weigert(DATA, /Veel minder weg dan in de vorige versie/, vorig);
-  controleer(DATA, vorig, { nu, minderMag: true });
+  weigert(DATA, /Veel minder kilometer weg dan in de vorige versie/, vorig);
+  controleer(DATA, vorig, { nu, mag: true });
 });
 test("omgewisselde lengte- en breedtegraden", () => weigert(lijnen({ tram: DATA.lijnen.tram.map((l) => l.map((_, i) => l[i ^ 1])) }), /buiten Nederland bij tram/));
 test("verschoven gegevens: bekende plekken kloppen niet meer", () => {

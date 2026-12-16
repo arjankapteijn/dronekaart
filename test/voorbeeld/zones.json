@@ -2,7 +2,7 @@
   "metadata": { "issued": "2026-11-18T11:12:17Z", "validFrom": "2026-11-26T00:00:00Z", "validTo": "2027-12-31T23:59:59Z" },
   "features": [
     {
-      "geometry": { "type": "Point", "coordinates": [5.677222, 53.451667], "extent": { "subType": "Circle", "radius": 3000 }, "layer": { "lower": 0, "upper": 120, "uom": "m" } },
+      "geometry": { "type": "Point", "coordinates": [5.677222, 53.451667], "extent": { "subType": "Circle", "radius": 3000 }, "layer": { "lower": 0, "upper": 120, "lowerReference": "AGL", "uom": "m" } },
       "properties": {
         "identifier": "cirkel", "type": "CONDITIONAL", "restrictionConditions": "UAS_CATEGORY=[SPECIFIC,CERTIFIED]", "reason": ["AIR_TRAFFIC"],
         "name": [{ "text": "Nabij  vliegveld ", "lang": "nl-NL" }],
@@ -12,7 +12,7 @@
     },
     {
       "geometry": {
-        "type": "Polygon", "layer": { "lower": 1000, "upper": 3000, "uom": "ft" },
+        "type": "Polygon", "layer": { "lower": 1000, "upper": 3000, "lowerReference": "AGL", "uom": "ft" },
         "coordinates": [
           [[5.1234567, 52], [5.2, 52], [5.2, 52.1], [5.1234567, 52.1], [5.1234567, 52]],
           [[5.15, 52.04], [5.16, 52.04], [5.16, 52.05], [5.15, 52.05], [5.15, 52.04]]

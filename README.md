@@ -29,6 +29,7 @@ Webapp die laat zien of je op een plek in Nederland met je drone mag vliegen (op
 - **Daglichtperiode, definitie**: [Besluit luchtverkeer 2014, artikel 1](https://wetten.overheid.nl/jci1.3:c:BWBR0035899&artikel=1), versie geldend vanaf 1 juli 2024, voor de begin- en eindtijd in `public/daglicht.js`
 - **Verbod buiten de daglichtperiode**: [Besluit luchtverkeer 2014, artikel 18, eerste lid](https://wetten.overheid.nl/jci1.3:c:BWBR0035899&artikel=18), versie geldend vanaf 1 juli 2024, voor het oordeel 'niet vliegen' in het donker
 - **Daglichtregel voor drones**: [uitleg van de ILT](https://english.ilent.nl/topics/aviation/drones-and-model-aircraft/drones-eu-residents), CC0 1.0, gelezen in december 2026, voor de toepassing van artikel 18 op de open categorie
+- **Afstand tot bebouwing in A3**: [Uitvoeringsverordening (EU) 2019/947, UAS.OPEN.040](https://eur-lex.europa.eu/eli/reg_impl/2019/947/oj), © Europese Unie, hergebruik toegestaan met bronvermelding, voor de melding dat je in A3 minstens 150 m van bebouwing blijft
 - **Afstand tot wegen en spoorlijnen**: [Regeling onbemande luchtvaartuigen, artikel 6](https://wetten.overheid.nl/jci1.3:c:BWBR0044598&artikel=6), geen auteursrecht (Auteurswet, artikel 11), versie geldend vanaf 26 november 2026, voor de afstanden in `public/infrastructuur.js`
 - **Afstand tot hoogspanning**: [Regeling onbemande luchtvaartuigen, artikel 8](https://wetten.overheid.nl/jci1.3:c:BWBR0044598&artikel=8), geen auteursrecht (Auteurswet, artikel 11), versie geldend vanaf 26 november 2026, voor de afstand van 150 m
 - **Wat het hoogspanningsnet is**: [Energiewet, artikel 1.1](https://wetten.overheid.nl/jci1.3:c:BWBR0050714&artikel=1.1), geen auteursrecht (Auteurswet, artikel 11), versie geldend vanaf 1 juli 2026, voor de grens van 110 kV
@@ -37,7 +38,7 @@ Webapp die laat zien of je op een plek in Nederland met je drone mag vliegen (op
 **Software**
 - **Kaartbibliotheek**: [Leaflet 1.9.4](https://leafletjs.com/), [BSD 2-Clause](public/vendor/leaflet/LICENSE)
 
-`public/data/infra.js` bevat gegevens van OpenStreetMap en valt daarom onder de ODbL. Verander je de bron of verspreid je een bewerking, houd dan de naamsvermelding en deze licentie aan.
+`public/data/infra.json` bevat gegevens van OpenStreetMap en valt daarom onder de ODbL. Verander je de bron of verspreid je een bewerking, houd dan de naamsvermelding en deze licentie aan.
 
 De grenzen voor 'Let op' (70% van de windlimiet, minder dan 5 km zicht) zijn eigen keuzes en komen niet uit een bron. Dat geldt ook voor de marge van 6 tot 25 m boven op de afstand tot wegen, spoor en hoogspanning, en voor 'let op' bij een tramlijn.
 
@@ -70,7 +71,9 @@ Deze site en deze drie diensten zien je IP-adres.
 Elke push naar `main` bouwt een nieuw image op `ghcr.io`, als de tests slagen.
 
 ## Ontwikkelen
-`npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. `npm run infra` ververst wegen, spoor en hoogspanning (download van ruim 300 MB, niet in de dagelijkse verversing; doe dit een paar keer per jaar en werk dan de peildata hierboven bij). `npm run plaatsen` ververst de lijst voor het zoekveld (download van ongeveer 150 MB; een keer per jaar is genoeg). De scripts weigeren verdachte gegevens en laten dan de vorige goede versie staan. Weigert een script omdat er echt veel minder gebieden of lijnen zijn, controleer dat dan bij de bron en gebruik `npm run zones -- --minder-mag`, `npm run infra -- --minder-mag` of `npm run plaatsen -- --minder-mag`. Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`.
+`npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. `npm run infra` ververst wegen, spoor en hoogspanning (download van ruim 300 MB, niet in de dagelijkse verversing; doe dit een paar keer per jaar en werk dan de peildata hierboven bij). `npm run plaatsen` ververst de lijst voor het zoekveld (download van ongeveer 150 MB; een keer per jaar is genoeg). De scripts weigeren verdachte gegevens en laten dan de vorige goede versie staan. Weigert een script omdat er echt veel minder gebieden of lijnen zijn, controleer dat dan bij de bron en gebruik `npm run zones -- --minder-mag`, `npm run infra -- --minder-mag` of `npm run plaatsen -- --minder-mag`. Wat de scripts delen staat in `bron.mjs`.
+
+De app bestaat uit gewone JavaScript-modules en JSON-bestanden, zonder bouwstap. Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`, de meetkunde in `public/meetkunde.js` en de gegevens in `public/data/`.
 
 ## Testen
 - `npm test`: regels, zonedata, server en ophaalscript. Heeft geen installatie of internet nodig.

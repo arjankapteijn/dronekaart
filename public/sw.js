@@ -1,7 +1,7 @@
 // Eerst het netwerk (verse zones), na 4 seconden of zonder bereik de laatst bewaarde versie.
 // Alleen eigen bestanden worden bewaard: geen weer, kaartbeelden of locaties.
-const CACHE = "dronekaart-v3";
-const BESTANDEN = ["./", "style.css", "app.js", "daglicht.js", "regels.js", "infrastructuur.js", "zoeken.js", "drones.js", "data/zones.js", "data/natuur.js", "data/infra.js", "data/plaatsen.js", "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "manifest.webmanifest", "icons/icon-192.png"];
+const CACHE = "dronekaart-v4";
+const BESTANDEN = ["./", "style.css", "app.js", "daglicht.js", "meetkunde.js", "regels.js", "infrastructuur.js", "zoeken.js", "drones.js", "data/zones.json", "data/natuur.json", "data/infra.json", "data/plaatsen.json", "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "manifest.webmanifest", "icons/icon-192.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BESTANDEN)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {

@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as REGELS from "../../public/regels.js";
 
 const WORTEL = join(import.meta.dirname, "../..");
 test.describe.configure({ timeout: 180_000 });
@@ -14,10 +15,7 @@ test("dronezones: het ophaalscript en de regels kennen de actuele bron nog", () 
     const { status, stderr } = spawnSync(process.execPath, [join(WORTEL, "update-zones.mjs")], { env: { PATH: process.env.PATH, DATA_DIR: data }, encoding: "utf8" });
     expect(status, stderr).toBe(0);
     expect(stderr, "beide sites van het ministerie geven een bruikbaar bestand").not.toContain("Bron overgeslagen");
-    const window = {};
-    for (const bestand of [join(data, "zones.js"), join(data, "natuur.js"), join(WORTEL, "public/regels.js")])
-      new Function("window", "globalThis", readFileSync(bestand, "utf8"))(window, window);
-    const { ZONES, REGELS } = window;
+    const ZONES = JSON.parse(readFileSync(join(data, "zones.json"), "utf8"));
     const onbekend = ZONES.zones.filter((z) => REGELS.soort(z) === "onbekend").map((z) => `${z.id}: ${z.regel}`);
     expect(onbekend, "elke regeltekst wordt herkend").toEqual([]);
     expect(Date.parse(ZONES.meta.geldigTot), "het zonebestand is nog geldig").toBeGreaterThan(Date.now());
