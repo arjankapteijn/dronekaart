@@ -9,12 +9,31 @@ const niveau = (...a) => R.ergste(op(...a));
 const soorten = {}; for (const z of ZONES.zones) soorten[R.soort(z)] = (soorten[R.soort(z)] ?? 0) + 1;
 console.log(soorten);
 assert.equal(soorten.onbekend, undefined, "elke regeltekst wordt herkend");
-assert.equal(soorten.tegenstrijdig, 5); assert.equal(soorten.max30, 46);
+assert.equal(soorten.tegenstrijdig, undefined, "geen zone spreekt zichzelf tegen"); assert.equal(soorten.voorwaarde, 6); assert.equal(soorten.max30, 46);
 assert.equal(niveau(5.1214, 52.0907), 0, "Domplein");
 assert.equal(niveau(4.7612, 52.3095), 2, "Schiphol");
 assert.ok(!op(4.7612, 52.3095).some((z) => /Zone 3/.test(z.naam)), "gat in zone 3 telt niet mee");
 assert.ok(op(4.8926, 52.3731).some((z) => z.id === "7.82" && z.niveau === 0), "Dam, december");
 assert.ok(op(4.8926, 52.3731, { datum: mei }).some((z) => z.id === "7.82" && z.niveau === 2), "Dam, 4 mei");
+// Zone 3 rond burgerluchthavens: open categorie toegestaan met voorwaarden (Regeling zonering onbemande luchtvaartuigen, artikel 3a).
+// Per zone een openbare plek erin, en een punt ongeveer 60 m binnen en 60 m buiten de buitengrens.
+for (const [id, wat, plek, binnen, buiten] of [
+  ["7.97", "Lelystad, Raadhuisplein Zeewolde", [5.542, 52.33], [5.542, 52.3603], [5.542, 52.3614]],
+  ["7.98", "Lelystad, ten westen van Dronten", [5.66, 52.52], [5.66, 52.5525], [5.66, 52.5536]],
+  ["7.103", "Maastricht, Vrijthof", [5.6886, 50.849], [5.9105, 50.849], [5.9123, 50.849]],
+  ["7.107", "Rotterdam, Markt Delft", [4.359, 52.0116], [4.359, 52.0804], [4.359, 52.0815]],
+  ["7.111", "Schiphol, Grote Markt Haarlem", [4.6365, 52.3813], [4.5836, 52.3813], [4.5818, 52.3813]],
+]) {
+  for (const p of [plek, binnen]) {
+    assert.equal(niveau(...p), 1, `${wat}: let op in zone 3`);
+    assert.match(op(...p).find((z) => z.id === id).uitleg, /politie/, `${wat}: noemt de voorwaarde`);
+  }
+  assert.equal(niveau(...buiten), 0, `${wat}: geen zone net buiten de grens`);
+}
+assert.equal(niveau(4.6416, 52.3813), 2, "net over de binnengrens van zone 3 bij Schiphol begint zone 2");
+// Versie 3.7 noemde zone 3 tegelijk verboden en open. Komt zo'n tekst terug, dan blijft het streng.
+const zone3 = ZONES.zones.find((z) => z.id === "7.111"), oud37 = { ...zone3, regel: "OPEN cat. vluchten zijn hier verboden SPEC cat. vluchten vereisen een privilege op de exploitatievergunning" };
+assert.equal(R.soort(oud37), "tegenstrijdig"); assert.equal(R.zone(oud37, { sub: "A1", hoogte: 30, datum: dec }).niveau, 2);
 const laag = ZONES.zones.find((z) => z.id === "2.b"), zk = (s, h) => R.zone(laag, { sub: s, hoogte: h, datum: dec }).niveau;
 assert.deepEqual([zk("A1", 30), zk("A1", 40), zk("A2", 30), zk("A3", 30)], [1, 2, 1, 2]);
 assert.equal(R.zone(ZONES.zones.find((z) => z.id === "7.112"), { sub: "A1", hoogte: 120, datum: dec }), null, "zone 4 begint boven 120 m");

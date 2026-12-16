@@ -1,6 +1,6 @@
 // Controleert de echte bronnen. Draait wekelijks en nooit als voorwaarde voor publiceren.
 import { expect, test } from "@playwright/test";
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +11,9 @@ test.describe.configure({ timeout: 180_000 });
 test("dronezones: het ophaalscript en de regels kennen de actuele bron nog", () => {
   const data = mkdtempSync(join(tmpdir(), "dronekaart-"));
   try {
-    execFileSync(process.execPath, [join(WORTEL, "update-zones.mjs")], { env: { PATH: process.env.PATH, DATA_DIR: data }, stdio: "inherit" });
+    const { status, stderr } = spawnSync(process.execPath, [join(WORTEL, "update-zones.mjs")], { env: { PATH: process.env.PATH, DATA_DIR: data }, encoding: "utf8" });
+    expect(status, stderr).toBe(0);
+    expect(stderr, "beide sites van het ministerie geven een bruikbaar bestand").not.toContain("Bron overgeslagen");
     const window = {};
     for (const bestand of [join(data, "zones.js"), join(data, "natuur.js"), join(WORTEL, "public/regels.js")])
       new Function("window", "globalThis", readFileSync(bestand, "utf8"))(window, window);
