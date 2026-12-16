@@ -96,6 +96,25 @@ test("laden de zones niet, dan zegt de app dat", async ({ page, context, nep }) 
   await expect(page.locator("#oordeel")).toContainText("De dronezones laden lukt niet");
 });
 
+test("de app blijft open tot het donker is: het oordeel gaat mee", async ({ page, context, nep }) => {
+  const later = async (tijd) => { await page.clock.setFixedTime(new Date(tijd)); await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); };
+  nep.begin = "2026-12-16T15:00:00Z";
+  await page.clock.setFixedTime(new Date("2026-12-16T15:30:00Z"));
+  await staOp(context, PLEK.domplein);
+  await page.goto("/");
+  await expect(page.locator("#oordeel")).toContainText("Land voor 16:43");
+  await verwachtNiveau(page, 1);
+  await later("2026-12-16T15:50:00Z"); // zelfde uur, net te laat
+  await expect(page.locator("#oordeel")).toContainText("Te donker");
+  await verwachtNiveau(page, 2);
+  const weer = () => nep.verzoeken.filter((u) => u.hostname === "api.open-meteo.com").length;
+  expect(weer()).toBe(1);
+  nep.begin = "2026-12-17T11:00:00Z";
+  await later("2026-12-17T11:10:00Z"); // een nieuw uur: ook nieuw weer
+  await verwachtNiveau(page, 0);
+  expect(weer()).toBe(2);
+});
+
 test("vlieghoogte aanpassen verandert het oordeel", async ({ page, context }) => {
   await staOp(context, PLEK.dwingeloo);
   await page.goto("/");

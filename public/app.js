@@ -32,7 +32,7 @@ const icoon = (n, woord = WOORD[n]) => {
 // Noemt de oorzaken van het zwaarste niveau, elk één keer en hooguit twee bij naam. Een code tussen haakjes staat onder 'Op dit punt'.
 const oorzaken = (namen) => (namen = [...new Set(namen.map((n) => n.replace(/ \([^)]*\)$/, "")))]).slice(0, 2).map((n, i) => (i && !/^(Natura|E[HD])/.test(n) ? n[0].toLowerCase() + n.slice(1) : n)).join(", ") + (namen.length > 2 ? ` en nog ${namen.length - 2}` : "");
 const weernaam = (r) => r.naam.replace(/ \(.*\)/, "") + (r.waarde === "onbekend" ? " onbekend" : "");
-let punt = null, uren = null, weerfout = "", uur = 0, aanvraag = 0;
+let punt = null, uren = null, weerfout = "", uur = 0, aanvraag = 0, stand = "";
 
 // --- Instellingen ---
 for (const d of drones) $("drone").add(new Option(d.naam, d.id));
@@ -141,8 +141,21 @@ async function haalWeer() {
 }
 
 // --- Oordeel ---
+const ditUur = () => Math.floor(Date.now() / 36e5) * 3600;
+// Verandert zodra een nieuw uur begint of het licht of donker genoeg wordt.
+const standNu = () => ditUur() + R.daglicht(ditUur()).waarde;
+// Blijft de app open of komt die terug uit de achtergrond, dan mag een oud oordeel niet als 'nu' blijven staan.
+function houdActueel() {
+  toonVersie();
+  if (!punt || stand === standNu()) return;
+  if (!stand.startsWith(ditUur())) { uren = null; uur = 0; tekenZones(); haalWeer(); }
+  toon();
+}
+setInterval(houdActueel, 60_000);
+document.addEventListener("visibilitychange", houdActueel);
 function toon() {
   if (!punt) return;
+  stand = standNu();
   const k = keuze(), vak = $("oordeel"), rest = $("details"), { lat, lon, marge } = punt;
   const schuif = $("uren")?.scrollLeft ?? 0;
   vak.replaceChildren(); rest.replaceChildren();
@@ -160,7 +173,7 @@ function toon() {
   items.push(...lijnen.items);
   items.sort((a, b) => b.niveau - a.niveau);
   const rijen = uren ? R.weer(uren[uur], k.drone, k.hoogte) : null;
-  const licht = R.daglicht(uren ? uren[uur].t : Math.floor(Date.now() / 36e5) * 3600);
+  const licht = R.daglicht(uren ? uren[uur].t : ditUur());
   const nz = R.ergste(items), nw = rijen ? R.ergste(rijen.filter((r) => r.naam !== "Daglicht")) : 1, n = Math.max(nz, nw, licht.niveau);
   vak.dataset.niveau = n; // vast punt voor de browsertests, los van tekst en opmaak
 
@@ -256,9 +269,11 @@ let wacht;
 $("instellingen").onsubmit = (e) => e.preventDefault();
 $("instellingen").oninput = () => { toonInstellingen(); toon(); clearTimeout(wacht); wacht = setTimeout(tekenZones, 150); };
 
-const oud = (Date.now() - Date.parse(meta.opgehaald)) / 864e5 > 3 || Date.now() > Date.parse(meta.geldigTot);
-$("versie").textContent = vast(`Zones van ${datum(meta.uitgegeven)}, opgehaald op ${datum(meta.opgehaald)}.` + (oud ? " Mogelijk verouderd: gebruik GoDrone." : ""));
-if (oud) $("versie").className = "oud";
+function toonVersie() {
+  const oud = (Date.now() - Date.parse(meta.opgehaald)) / 864e5 > 3 || Date.now() > Date.parse(meta.geldigTot);
+  $("versie").textContent = vast(`Zones van ${datum(meta.uitgegeven)}, opgehaald op ${datum(meta.opgehaald)}.${oud ? " Mogelijk verouderd: gebruik GoDrone." : ""}`);
+  $("versie").classList.toggle("oud", oud);
+}
 // Op een breed scherm is er ruimte om alles open te tonen.
 if (matchMedia("(min-width:801px)").matches) $("legenda").open = $("instelvak").open = true;
-toonInstellingen(); tekenZones(); laadInfra();
+toonVersie(); toonInstellingen(); tekenZones(); laadInfra();
