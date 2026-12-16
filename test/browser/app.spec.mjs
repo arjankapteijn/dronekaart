@@ -36,11 +36,11 @@ test("zones van meer dan drie dagen oud: de app waarschuwt en is niet meer groen
   await zonesVan(context, () => new Date(NU.getTime() - dagen * 864e5).toISOString());
   await page.goto("/");
   await expect(page.locator("#versie")).toContainText("opgehaald op");
-  await expect(page.locator("#versie")).not.toContainText("verouderd");
+  await expect(page.locator("#verouderd")).toBeHidden();
   await verwachtNiveau(page, 0);
   dagen = 4;
   await page.reload();
-  await expect(page.locator("#versie")).toContainText("verouderd");
+  await expect(page.locator("#verouderd")).toBeVisible();
   await verwachtNiveau(page, 1);
 });
 

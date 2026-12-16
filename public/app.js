@@ -87,7 +87,7 @@ async function laadInfra() {
   try {
     const data = await json("data/infra.json");
     infra = I.lees(data);
-    $("infraversie").textContent = vast(`Wegen van ${datum(data.meta.wegen)}, spoor en hoogspanning van ${datum(data.meta.osm)}.`);
+    $("wegenversie").textContent = vast(`, ${datum(data.meta.wegen)}`); $("osmversie").textContent = vast(`, ${datum(data.meta.osm)}`);
   } catch (e) { console.error(e); }
   infraBezig = false; toon(); tekenInfra();
 }
@@ -218,7 +218,7 @@ function toon() {
     for (const r of rijen) { const tr = el("tr", r.niveau ? "op" : ""), th = el("th", "", r.naam), s = el("td"); th.scope = "row"; if (r.grens) th.append(el("small", "", r.grens)); s.append(icoon(r.niveau, ["Goed", "Let op", "Niet vliegen"][r.niveau])); tr.append(th, el("td", "", r.waarde), s); tb.append(tr); }
     tabel.append(tb); rest.append(strook, tabel, el("p", "stil", "Let op begint bij 70% van de windlimiet. Boven 10 m zijn windstoten vaak sterker."));
     // CC BY 4.0: naam en licentie horen zichtbaar bij de weergegevens.
-    const bron = el("p", "stil"); bron.append("Bron: ", link("Open-Meteo", "https://open-meteo.com/"), ", met KNMI en ECMWF (", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.nl"), "). Beoordeeld voor jouw drone."); rest.append(bron);
+    const bron = el("p", "stil"); bron.append("Bron: ", link("Open-Meteo", "https://open-meteo.com/"), ", met KNMI en ECMWF (", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.nl"), ")."); rest.append(bron);
     strook.scrollLeft = schuif;
   }
   const wet = el("p", "stil", "In het donker vliegen is verboden, ook met een knipperlicht ("); wet.append(link("Besluit luchtverkeer 2014, artikel 18", "https://wetten.overheid.nl/jci1.3:c:BWBR0035899&artikel=18"), ")."); rest.append(wet);
@@ -275,9 +275,8 @@ $("instellingen").onsubmit = (e) => e.preventDefault();
 $("instellingen").oninput = () => { toonInstellingen(); toon(); clearTimeout(wacht); wacht = setTimeout(tekenZones, 150); };
 
 function toonVersie() {
-  const oud = zonesOud();
-  $("versie").textContent = vast(`Zones van ${datum(meta.uitgegeven)}, opgehaald op ${datum(meta.opgehaald)}.${oud ? " Mogelijk verouderd: gebruik GoDrone." : ""}`);
-  $("versie").classList.toggle("oud", oud);
+  $("versie").textContent = vast(`, ${datum(meta.uitgegeven)} (opgehaald op ${datum(meta.opgehaald)})`);
+  $("verouderd").hidden = !zonesOud();
 }
 // Op een groot scherm is er ruimte om alles open te tonen.
 if (matchMedia("(min-width:48em) and (min-height:40em)").matches) $("legenda").open = $("instelvak").open = true;
