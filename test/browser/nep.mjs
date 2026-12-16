@@ -12,7 +12,7 @@ export const PLEK = {
 
 const UREN = 36, begin = NU / 1000;
 const weer = (stoot) => {
-  const vast = { temperature_2m: 15, precipitation: 0, precipitation_probability: 0, visibility: 20000, wind_speed_10m: 10, wind_speed_80m: 12, wind_speed_100m: 13, wind_speed_120m: 14, wind_gusts_10m: stoot, is_day: 1 };
+  const vast = { temperature_2m: 15, precipitation: 0, precipitation_probability: 0, visibility: 20000, wind_speed_10m: 10, wind_speed_80m: 12, wind_speed_100m: 13, wind_speed_120m: 14, wind_gusts_10m: stoot };
   const hourly = { time: Array.from({ length: UREN }, (_, i) => begin + i * 3600) };
   for (const [k, v] of Object.entries(vast)) hourly[k] = Array(UREN).fill(v);
   return { hourly };

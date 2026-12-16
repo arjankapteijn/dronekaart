@@ -65,7 +65,7 @@
   async function haalWeer() {
     const nr = ++aanvraag;
     const q = new URLSearchParams({ latitude: punt.lat.toFixed(2), longitude: punt.lon.toFixed(2), models: "knmi_seamless", timeformat: "unixtime", timezone: "GMT", forecast_hours: 36,
-      hourly: "temperature_2m,precipitation,precipitation_probability,visibility,wind_speed_10m,wind_speed_80m,wind_speed_100m,wind_speed_120m,wind_gusts_10m,is_day" });
+      hourly: "temperature_2m,precipitation,precipitation_probability,visibility,wind_speed_10m,wind_speed_80m,wind_speed_100m,wind_speed_120m,wind_gusts_10m" });
     const [w, kp] = await Promise.allSettled([json("https://api.open-meteo.com/v1/forecast?" + q), json("https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json")]);
     if (nr !== aanvraag) return;
     if (w.status === "rejected" || !w.value.hourly?.time?.length) { weerfout = "Het weer kon niet worden opgehaald. Controleer je verbinding en probeer opnieuw."; return toon(); }
@@ -75,7 +75,7 @@
       // Het zicht in het model springt per uur; neem daarom het laagste van dit uur en de buururen.
       const z = [i - 1, i, i + 1].map((j) => h.visibility?.[j]).filter(Number.isFinite);
       return { t, temp: g("temperature_2m", i), regen: g("precipitation", i), kans: g("precipitation_probability", i), zicht: z.length ? Math.min(...z) : NaN,
-        w10: g("wind_speed_10m", i), w80: g("wind_speed_80m", i), w100: g("wind_speed_100m", i), w120: g("wind_speed_120m", i), stoot: g("wind_gusts_10m", i), dag: h.is_day?.[i] === 1,
+        w10: g("wind_speed_10m", i), w80: g("wind_speed_80m", i), w100: g("wind_speed_100m", i), w120: g("wind_speed_120m", i), stoot: g("wind_gusts_10m", i),
         kp: kps.find(([s]) => t >= s && t < s + 10800)?.[1] ?? NaN };
     });
     toon();
@@ -99,14 +99,15 @@
     for (const n of natura) if (n.vlakken.some((v) => R.inVlak(lon, lat, v))) items.push({ naam: `Natura 2000: ${n.naam}`, niveau: 1, uitleg: "Hier kunnen extra regels gelden. Vraag het na bij de provincie of de terreinbeheerder." });
     items.sort((a, b) => b.niveau - a.niveau);
     const rijen = uren ? R.weer(uren[uur], k.drone, k.hoogte) : null;
-    const nz = R.ergste(items), nw = rijen ? R.ergste(rijen) : 1, n = Math.max(nz, nw);
+    const licht = R.daglicht(uren ? uren[uur].t : Math.floor(Date.now() / 36e5) * 3600);
+    const nz = R.ergste(items), nw = rijen ? R.ergste(rijen.filter((r) => r.naam !== "Daglicht")) : 1, n = Math.max(nz, nw, licht.niveau);
     vak.dataset.niveau = n; // vast punt voor de browsertests, los van tekst en opmaak
 
     const kop = el("div", `kop n${n}`);
     kop.append(el("strong", "", ["Geen belemmering gevonden", "Let op: eerst controleren", "Niet vliegen"][n]));
     const deel = [nz === 2 ? "De zone staat het niet toe." : nz === 1 ? "Op of vlak bij dit punt gelden voorwaarden." : "Geen actieve zone gevonden op dit punt.",
       !rijen ? (weerfout ? "Het weer is niet gecontroleerd." : "Het weer wordt opgehaald.") : nw === 2 ? "Het weer valt buiten de limieten." : nw === 1 ? "Het weer vraagt aandacht." : "Het weer valt binnen de limieten."];
-    kop.append(el("p", "", deel.join(" ")));
+    kop.append(el("p", "", deel.join(" ")), el("p", "", licht.uitleg));
     const go = el("p"), a = el("a", "", "Doe de laatste controle in GoDrone"); a.href = "https://map.godrone.nl/"; a.target = "_blank"; a.rel = "noopener"; go.append(a); kop.append(go);
     vak.append(kop, el("h2", "", "Zones op dit punt"));
     if (!items.length) vak.append(el("p", "stil", "Geen zone uit het officiële bestand en geen Natura 2000-gebied."));
@@ -125,6 +126,8 @@
       tabel.append(tb); vak.append(strook, tabel, el("p", "stil", "Let op begint bij 70% van de windlimiet. Windstoten zijn berekend voor 10 m; hoger zijn ze vaak sterker."));
       strook.scrollLeft = schuif;
     }
+    const wet = el("p", "stil", "Buiten de daglichtperiode is vliegen verboden, ook met een knipperlicht op je drone. De tijden zijn in heel Nederland gelijk. "), bron = el("a", "", "Besluit luchtverkeer 2014, artikel 18");
+    bron.href = "https://wetten.overheid.nl/jci1.3:c:BWBR0035899&artikel=18"; bron.target = "_blank"; bron.rel = "noopener"; wet.append(bron, "."); vak.append(wet);
     vak.append(el("h2", "", "Dit staat niet op de kaart"));
     const c = el("ul", "check");
     for (const t of ["Tijdelijke vliegverboden (NOTAM's) en evenementen", "Spoorlijnen, hoogspanningslijnen en wegen vanaf 80 km/u", "Lokale regels, mensen en obstakels ter plekke"]) c.append(el("li", "", t));
