@@ -13,7 +13,7 @@
   };
   // Noemt de oorzaken van het zwaarste niveau, hooguit twee bij naam.
   const oorzaken = (namen) => namen.slice(0, 2).join(", ") + (namen.length > 2 ? ` en nog ${namen.length - 2}` : "");
-  const weernaam = (r) => (r.naam === "Daglicht" ? "Donker" : r.naam.replace(/ \(.*\)/, "") + (r.waarde === "onbekend" ? " onbekend" : ""));
+  const weernaam = (r) => r.naam.replace(/ \(.*\)/, "") + (r.waarde === "onbekend" ? " onbekend" : "");
   let punt = null, uren = null, weerfout = "", uur = 0, aanvraag = 0;
 
   // --- Instellingen ---
@@ -32,7 +32,7 @@
     const { drone: d, sub, hoogte } = keuze();
     $("eigen").hidden = d.id !== "eigen"; $("a2rij").hidden = d.klasse !== "C2";
     $("hoogteuit").textContent = `${hoogte} m`;
-    $("dronefeit").textContent = (d.klasse ? `Klasse ${d.klasse}, ${d.gewicht}, wind tot ${Math.round(d.wind * 3.6)} km/u. ` : "") + `Subcategorie ${sub}: ${SUBTEKST[sub]}.`;
+    $("dronefeit").textContent = (d.klasse ? `${d.klasse === "geen" ? "Zonder klasselabel" : `Klasse ${d.klasse}`}, ${d.gewicht}, wind tot ${Math.round(d.wind * 3.6)} km/u. ` : "") + `Subcategorie ${sub}: ${SUBTEKST[sub]}.`;
     try { localStorage.setItem("dronekaart", JSON.stringify({ drone: $("drone").value, hoogte, a2: $("a2").checked })); } catch {}
 
     $("samenvatting").textContent = `${$("drone").selectedOptions[0].text.replace(/ \(.*/, "")}, ${hoogte} m hoog`;
@@ -82,7 +82,7 @@
   async function haalWeer() {
     const nr = ++aanvraag;
     const q = new URLSearchParams({ latitude: punt.lat.toFixed(2), longitude: punt.lon.toFixed(2), models: "knmi_seamless", timeformat: "unixtime", timezone: "GMT", forecast_hours: 36,
-      hourly: "temperature_2m,precipitation,precipitation_probability,visibility,wind_speed_10m,wind_speed_80m,wind_speed_100m,wind_speed_120m,wind_gusts_10m,is_day" });
+      hourly: "temperature_2m,precipitation,precipitation_probability,visibility,wind_speed_10m,wind_speed_80m,wind_speed_100m,wind_speed_120m,wind_gusts_10m" });
     const [w, kp] = await Promise.allSettled([json("https://api.open-meteo.com/v1/forecast?" + q), json("https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json")]);
     if (nr !== aanvraag) return;
     if (w.status === "rejected" || !w.value.hourly?.time?.length) { weerfout = "Het weer kon niet worden opgehaald. Controleer je verbinding en probeer opnieuw."; return toon(); }
@@ -92,7 +92,7 @@
       // Het zicht in het model springt per uur; neem daarom het laagste van dit uur en de buururen.
       const z = [i - 1, i, i + 1].map((j) => h.visibility?.[j]).filter(Number.isFinite);
       return { t, temp: g("temperature_2m", i), regen: g("precipitation", i), kans: g("precipitation_probability", i), zicht: z.length ? Math.min(...z) : NaN,
-        w10: g("wind_speed_10m", i), w80: g("wind_speed_80m", i), w100: g("wind_speed_100m", i), w120: g("wind_speed_120m", i), stoot: g("wind_gusts_10m", i), dag: h.is_day?.[i] === 1,
+        w10: g("wind_speed_10m", i), w80: g("wind_speed_80m", i), w100: g("wind_speed_100m", i), w120: g("wind_speed_120m", i), stoot: g("wind_gusts_10m", i),
         kp: kps.find(([s]) => t >= s && t < s + 10800)?.[1] ?? NaN };
     });
     toon();
@@ -116,13 +116,16 @@
     for (const n of natura) if (n.vlakken.some((v) => R.inVlak(lon, lat, v))) items.push({ naam: `Natura 2000: ${n.naam}`, niveau: 1, uitleg: "Hier kunnen extra regels gelden. Vraag het na bij de provincie of de terreinbeheerder." });
     items.sort((a, b) => b.niveau - a.niveau);
     const rijen = uren ? R.weer(uren[uur], k.drone, k.hoogte) : null;
-    const nz = R.ergste(items), nw = rijen ? R.ergste(rijen) : 1, n = Math.max(nz, nw);
+    const licht = R.daglicht(uren ? uren[uur].t : Math.floor(Date.now() / 36e5) * 3600);
+    const nz = R.ergste(items), nw = rijen ? R.ergste(rijen.filter((r) => r.naam !== "Daglicht")) : 1, n = Math.max(nz, nw, licht.niveau);
 
     const kop = el("div", `kop n${n}`), titel = el("strong"), dl = el("dl");
     titel.append(icoon(n, ""), ["Geen belemmering gevonden", "Let op: eerst controleren", "Niet vliegen"][n]);
     const regel = (wat, niveau, tekst) => { const dd = el("dd"); dd.append(icoon(niveau), el("span", "", tekst)); dl.append(el("dt", "", wat), dd); };
     regel("Plek", nz, nz ? oorzaken(items.filter((z) => z.niveau === nz).map((z) => z.naam)) : "Geen actieve zone gevonden");
-    regel("Weer", nw, !rijen ? (weerfout ? "Niet gecontroleerd" : "Wordt opgehaald...") : nw ? oorzaken(rijen.filter((r) => r.niveau === nw).map((r, i) => (i && !r.naam.startsWith("Kp") ? weernaam(r).toLowerCase() : weernaam(r)))) : "Binnen de limieten van je drone");
+    regel("Weer", nw, !rijen ? (weerfout ? "Niet gecontroleerd" : "Wordt opgehaald...") : nw ? oorzaken(rijen.filter((r) => r.niveau === nw && r.naam !== "Daglicht").map((r, i) => (i && !r.naam.startsWith("Kp") ? weernaam(r).toLowerCase() : weernaam(r)))) : "Binnen de limieten van je drone");
+    // Binnen de daglichtperiode volstaan de tijden; anders staat hier wat je moet weten. De volledige uitleg staat onder het weer.
+    regel("Licht", licht.niveau, licht.niveau === 2 ? licht.uitleg : licht.niveau ? licht.waarde[0].toUpperCase() + licht.waarde.slice(1) : licht.grens);
     if (uur) dl.append(el("dt", "", "Tijd"), el("dd", "", tijd(moment, { weekday: "long", hour: "2-digit", minute: "2-digit" })));
     const a = el("a", "", "Doe de laatste controle in GoDrone"); a.href = "https://map.godrone.nl/"; a.target = "_blank"; a.rel = "noopener";
     kop.append(titel, dl);
@@ -156,6 +159,8 @@
       bron.append("Bron: ", link("Open-Meteo", "https://open-meteo.com/"), " met KNMI-model, ", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.nl"), ", hier beoordeeld voor je drone."); rest.append(bron);
       strook.scrollLeft = schuif;
     }
+    const wet = el("p", "stil", `${licht.uitleg} Buiten de daglichtperiode is vliegen verboden, ook met een knipperlicht op je drone. De tijden zijn in heel Nederland gelijk. `), bron = el("a", "", "Besluit luchtverkeer 2014, artikel 18");
+    bron.href = "https://wetten.overheid.nl/jci1.3:c:BWBR0035899&artikel=18"; bron.target = "_blank"; bron.rel = "noopener"; wet.append(bron, "."); rest.append(wet);
     rest.append(el("h2", "", "Dit staat niet op de kaart"));
     const c = el("ul", "check");
     for (const t of ["Tijdelijke vliegverboden (NOTAM's) en evenementen", "Spoorlijnen, hoogspanningslijnen en wegen vanaf 80 km/u", "Lokale regels, mensen en obstakels ter plekke"]) c.append(el("li", "", t));
