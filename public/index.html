@@ -14,46 +14,64 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg hidden aria-hidden="true">
+  <symbol id="i0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.5 3 3 6-6.5" class="teken"/></symbol>
+  <symbol id="i1" viewBox="0 0 24 24"><path d="M12 3 22 20.5H2z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v5M12 17.6v.1" class="teken"/></symbol>
+  <symbol id="i2" viewBox="0 0 24 24"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" fill="currentColor"/><path d="m8.5 8.5 7 7m0-7-7 7" class="teken"/></symbol>
+</svg>
 <main>
-  <section id="paneel" aria-label="Instellingen en oordeel">
-    <header><h1>Mag ik hier vliegen?</h1><p class="stil">Prototype voor de open categorie in Nederland</p></header>
-
-    <form id="instellingen" autocomplete="off">
-      <label for="drone">Drone</label>
-      <select id="drone"></select>
-      <div id="eigen" hidden>
-        <label>Max. wind (m/s)<input id="e-wind" type="number" min="1" max="30" step="0.1" value="10"></label>
-        <label>Min. °C<input id="e-tmin" type="number" min="-30" max="20" value="0"></label>
-        <label>Max. °C<input id="e-tmax" type="number" min="20" max="60" value="40"></label>
-        <label>Subcategorie<select id="e-sub"><option>A1</option><option>A2</option><option selected>A3</option></select></label>
-      </div>
-      <label id="a2rij" class="vink" hidden><input id="a2" type="checkbox"> Ik heb het A2-certificaat</label>
-      <p id="dronefeit" class="stil"></p>
-      <label for="hoogte">Vlieghoogte <output id="hoogteuit" for="hoogte"></output></label>
-      <input id="hoogte" type="range" min="10" max="120" step="10" value="120">
-    </form>
-
-    <form id="zoek" autocomplete="off">
-      <label for="plaats">Plaats</label>
-      <div class="rij"><input id="plaats" type="search" placeholder="Bijvoorbeeld Utrecht" maxlength="60"><button>Zoek</button></div>
-      <p class="stil">Zoek alleen op plaatsnaam. Vul geen adres of andere persoonsgegevens in.</p>
-      <ul id="treffers"></ul>
-    </form>
-
-    <div id="oordeel" aria-live="polite"><p class="leeg">Tik op de kaart op de plek waar je wilt vliegen.</p></div>
-
-    <footer>
-      <p id="versie"></p>
-      <p>Hulpmiddel, geen officiële bron. Je bent als piloot zelf verantwoordelijk. Je keuze van drone en hoogte blijft in deze browser; je locatie en gekozen punt worden niet bewaard en gaan niet naar de server van deze app. De weerdienst krijgt een punt dat is afgerond op ongeveer een kilometer. De kaartdienst ziet welk kaartdeel je bekijkt.</p>
-      <p>Zones: ministerie van IenW. Natuur en kaart: RVO en Kadaster via PDOK. Weer: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> en KNMI (CC BY 4.0). Kp-index: NOAA.</p>
-    </footer>
-  </section>
   <div id="kaartvak">
+    <form id="zoek" autocomplete="off" role="search">
+      <div class="rij"><input id="plaats" type="search" aria-label="Plaatsnaam" aria-describedby="zoekhulp" placeholder="Zoek een plaats" maxlength="60" enterkeyhint="search"><button>Zoek</button></div>
+      <p id="zoekhulp">Geen adres of persoonsgegevens invullen.</p>
+      <ul id="treffers" aria-live="polite"></ul>
+    </form>
     <div id="kaart" aria-label="Kaart met dronezones"></div>
+    <details id="legenda">
+      <summary>Legenda</summary>
+      <ul>
+        <li><i class="k rood"></i>Verboden</li>
+        <li><i class="k oranje"></i>Met voorwaarden</li>
+        <li><label><i class="k groen"></i>Natura 2000<input type="checkbox" id="natuuraan" checked></label></li>
+      </ul>
+    </details>
     <button type="button" id="hier"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /><circle cx="12" cy="12" r="6"/></svg>Mijn locatie</button>
     <p id="melding" role="status" hidden></p>
-    <div id="legenda"><span><i class="k rood"></i>Verboden</span><span><i class="k oranje"></i>Met voorwaarden</span><label><input type="checkbox" id="natuuraan" checked><i class="k groen"></i>Natura 2000</label></div>
   </div>
+  <section id="paneel" aria-label="Oordeel en instellingen">
+    <h1>Mag ik hier vliegen?</h1>
+    <div id="oordeel" aria-live="polite"><p>Kies een plek: tik op de kaart, zoek een plaats of gebruik je locatie.</p></div>
+
+    <details id="instelvak">
+      <summary><span><b id="samenvatting"></b><small id="subregel"></small></span><span class="knop"></span></summary>
+      <form id="instellingen" autocomplete="off">
+        <label for="drone">Drone</label>
+        <select id="drone"></select>
+        <div id="eigen" hidden>
+          <label>Max. wind (m/s)<input id="e-wind" type="number" min="1" max="30" step="0.1" value="10"></label>
+          <label>Min. °C<input id="e-tmin" type="number" min="-30" max="20" value="0"></label>
+          <label>Max. °C<input id="e-tmax" type="number" min="20" max="60" value="40"></label>
+          <label>Subcategorie<select id="e-sub"><option>A1</option><option>A2</option><option selected>A3</option></select></label>
+        </div>
+        <label id="a2rij" class="vink" hidden><input id="a2" type="checkbox"> Ik heb het A2-certificaat</label>
+        <p id="dronefeit" class="stil"></p>
+        <label for="hoogte">Vlieghoogte <output id="hoogteuit" for="hoogte"></output></label>
+        <input id="hoogte" type="range" min="10" max="120" step="10" value="120">
+      </form>
+    </details>
+
+    <div id="details"></div>
+
+    <footer>
+      <p>Hulpmiddel voor de open categorie in Nederland, geen officiële bron. Je bent als piloot zelf verantwoordelijk.</p>
+      <p id="versie"></p>
+      <details>
+        <summary>Privacy en bronnen</summary>
+        <p>Vul geen adressen of persoonsgegevens in. Je keuze van drone en hoogte blijft in deze browser. Je locatie en gekozen punt worden niet bewaard en gaan niet naar de server van deze app. De weerdienst krijgt een punt dat is afgerond op ongeveer een kilometer. De kaartdienst ziet welk kaartdeel je bekijkt.</p>
+        <p>Zones: ministerie van IenW. Natuur en kaart: RVO en Kadaster via PDOK. Weer: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> en KNMI (CC BY 4.0). Kp-index: NOAA. Kaartweergave: Leaflet.</p>
+      </details>
+    </footer>
+  </section>
 </main>
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="data/zones.js"></script>
