@@ -1,7 +1,9 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { zones, meta } = window.ZONES, { natura, grens } = window.NATUUR, R = window.REGELS, I = window.INFRA;
-  const el = (tag, cls, tekst) => { const n = document.createElement(tag); if (cls) n.className = cls; if (tekst != null) n.textContent = tekst; return n; };
+  // Houdt een getal en zijn eenheid op dezelfde regel, net als een dag en zijn maand.
+  const vast = (t) => String(t).replace(/(\d) (?=(?:m|km|km\/u|uur|[a-z]{3,9} \d{4})(?![\p{L}]))/gu, "$1\u00a0");
+  const el = (tag, cls, tekst) => { const n = document.createElement(tag); if (cls) n.className = cls; if (tekst != null) n.textContent = vast(tekst); return n; };
   const tijd = (d, o) => new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", ...o }).format(d);
   const link = (t, u) => { const l = el("a", "", t); l.href = u; l.target = "_blank"; l.rel = "noopener"; return l; };
   const WOORD = ["Geen belemmering", "Let op", "Niet vliegen"];
@@ -69,7 +71,7 @@
     infraBezig = true;
     const s = el("script"), klaar = () => { infraBezig = false; s.remove(); toon(); tekenInfra(); };
     s.src = "data/infra.js";
-    s.onload = () => { try { infra = I.lees(window.INFRADATA); $("infraversie").textContent = `Wegen van ${tijd(new Date(window.INFRADATA.meta.wegen), { dateStyle: "medium" })}, spoor en hoogspanning van ${tijd(new Date(window.INFRADATA.meta.osm), { dateStyle: "medium" })}.`; } catch (e) { console.error(e); } klaar(); };
+    s.onload = () => { try { infra = I.lees(window.INFRADATA); $("infraversie").textContent = vast(`Wegen van ${tijd(new Date(window.INFRADATA.meta.wegen), { dateStyle: "medium" })}, spoor en hoogspanning van ${tijd(new Date(window.INFRADATA.meta.osm), { dateStyle: "medium" })}.`); } catch (e) { console.error(e); } klaar(); };
     s.onerror = klaar;
     document.head.append(s);
   }
@@ -197,21 +199,32 @@
     rest.append(c);
   }
 
-  // --- Zoeken op plaatsnaam ---
-  $("zoek").onsubmit = async (e) => {
-    e.preventDefault();
-    const q = $("plaats").value.trim(), lijst = $("treffers"); lijst.replaceChildren(); meld("");
-    if (!q) return;
-    if (/\d/.test(q)) return lijst.append(el("li", "", "Vul alleen een plaatsnaam in, zonder cijfers."));
-    try {
-      const d = (await json("https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?" + new URLSearchParams({ q, fq: "type:woonplaats", rows: 5, fl: "weergavenaam,centroide_ll" }))).response.docs;
-      if (!d.length) lijst.append(el("li", "", "Geen plaats gevonden. Controleer de spelling."));
-      for (const p of d) { const li = el("li"), b = el("button", "", p.weergavenaam); b.type = "button"; b.onclick = () => { const [lon, lat] = p.centroide_ll.match(/[\d.]+/g).map(Number); lijst.replaceChildren(); meld(""); kies(lat, lon, 12); $("plaats").value = p.weergavenaam.split(",")[0]; }; li.append(b); lijst.append(li); }
-    } catch { lijst.append(el("li", "", "Zoeken lukt nu niet. Tik op de kaart.")); }
-  };
+  // --- Zoeken op plaats, wijk of buurt, in de browser zelf ---
+  let plaatsen = null, plaatsLading = null;
+  const laadPlaatsen = () => (plaatsLading ??= new Promise((ok, mis) => {
+    const s = el("script"); s.src = "data/plaatsen.js";
+    s.onload = () => { try { plaatsen = ZOEKEN.lees(window.PLAATSEN); ok(); } catch (e) { mis(e); } };
+    s.onerror = mis; document.head.append(s);
+  }).catch((e) => { plaatsLading = null; throw e; }));
+  async function toonTreffers() {
+    const q = $("plaats").value, lijst = $("treffers"); meld("");
+    if (q.trim().length < 2) return lijst.replaceChildren();
+    try { await laadPlaatsen(); } catch { return lijst.replaceChildren(el("li", "", "Zoeken lukt nu niet. Tik op de kaart.")); }
+    if (q !== $("plaats").value) return;
+    const gevonden = ZOEKEN.zoek(plaatsen, q);
+    lijst.replaceChildren(...gevonden.map((p) => {
+      const li = el("li"), b = el("button", "", p.naam); b.type = "button"; b.append(el("small", "", p.bij));
+      b.onclick = () => { $("plaats").blur(); kies(p.lat, p.lon, p.wijk ? 14 : 13); $("plaats").value = p.naam; meld(`Dit is het midden van ${p.naam}. Tik je eigen plek aan op de kaart.`); };
+      li.append(b); return li;
+    }));
+    if (!gevonden.length) lijst.append(el("li", "", "Niets gevonden. Zoek op een plaats, wijk of buurt."));
+  }
+  $("zoek").onsubmit = (e) => { e.preventDefault(); toonTreffers(); };
+  $("plaats").oninput = toonTreffers;
+  $("plaats").onfocus = () => laadPlaatsen().catch(() => {});
   // --- Locatie via de browser ---
   let meldklok;
-  function meld(t, kort) { clearTimeout(meldklok); $("melding").textContent = t; $("melding").hidden = !t; if (kort) meldklok = setTimeout(() => meld(""), 6000); }
+  function meld(t, kort) { clearTimeout(meldklok); $("melding").textContent = vast(t); $("melding").hidden = !t; if (kort) meldklok = setTimeout(() => meld(""), 6000); }
   function bepaalLocatie() {
     if (!isSecureContext) return meld("Je locatie werkt alleen via https. Tik op de kaart.");
     if (!navigator.geolocation) return meld("Deze browser kan je locatie niet bepalen. Tik op de kaart.");
@@ -236,7 +249,7 @@
   $("instellingen").oninput = () => { toonInstellingen(); toon(); clearTimeout(wacht); wacht = setTimeout(tekenZones, 150); };
 
   const oud = (Date.now() - Date.parse(meta.opgehaald)) / 864e5 > 3 || Date.now() > Date.parse(meta.geldigTot);
-  $("versie").textContent = `Zones van ${tijd(new Date(meta.uitgegeven), { dateStyle: "medium" })}, opgehaald op ${tijd(new Date(meta.opgehaald), { dateStyle: "medium" })}.` + (oud ? " Mogelijk verouderd: gebruik GoDrone." : "");
+  $("versie").textContent = vast(`Zones van ${tijd(new Date(meta.uitgegeven), { dateStyle: "medium" })}, opgehaald op ${tijd(new Date(meta.opgehaald), { dateStyle: "medium" })}.` + (oud ? " Mogelijk verouderd: gebruik GoDrone." : ""));
   if (oud) $("versie").className = "oud";
   // Op een breed scherm is er ruimte om alles open te tonen.
   if (matchMedia("(min-width:801px)").matches) $("legenda").open = $("instelvak").open = true;

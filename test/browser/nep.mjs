@@ -1,4 +1,4 @@
-// Vaste nepantwoorden voor weer, Kp-index en plaatszoeker. Al het andere verkeer naar buiten wordt geblokkeerd.
+// Vaste nepantwoorden voor weer, Kp-index en de plaatsenlijst. Al het andere verkeer naar buiten wordt geblokkeerd.
 import { test as basis, expect } from "@playwright/test";
 
 export const NU = new Date("2026-12-16T12:00:00Z");
@@ -19,7 +19,8 @@ const weer = (stoot) => {
   return { hourly };
 };
 const kp = Array.from({ length: 13 }, (_, i) => ({ time_tag: new Date(NU.getTime() + i * 10_800_000).toISOString().slice(0, 19), kp: 2 }));
-const punt = ({ longitude, latitude }) => `POINT(${longitude} ${latitude})`;
+// De plaatsenlijst van de app, met alleen de plekken hierboven.
+const plaatsen = { gemeenten: [["Voorbeeld", "Utrecht"]], lijst: Object.entries(PLEK).map(([n, p]) => [n[0].toUpperCase() + n.slice(1), 0, Math.round(p.longitude * 1e4), Math.round(p.latitude * 1e4), 0]) };
 
 export const test = basis.extend({
   // Elke test krijgt `nep`: pas de antwoorden aan en lees terug wat er naar buiten ging.
@@ -31,12 +32,9 @@ export const test = basis.extend({
       nep.verzoeken.push(url);
       if (url.hostname === "api.open-meteo.com") return nep.weerLukt ? route.fulfill({ json: weer(nep.stoot) }) : route.fulfill({ status: 503 });
       if (url.hostname === "services.swpc.noaa.gov") return route.fulfill({ json: kp });
-      if (url.pathname.includes("/locatieserver/")) {
-        const plek = PLEK[url.searchParams.get("q").toLowerCase()];
-        return route.fulfill({ json: { response: { docs: plek ? [{ weergavenaam: url.searchParams.get("q"), centroide_ll: punt(plek) }] : [] } } });
-      }
       return route.abort();
     });
+    await context.route("**/data/plaatsen.js", (route) => route.fulfill({ contentType: "text/javascript", body: `window.PLAATSEN=${JSON.stringify(plaatsen)};` }));
     page.on("pageerror", (e) => fouten.push(e.message));
     page.on("console", (m) => { if (/content security policy/i.test(m.text())) fouten.push(m.text()); });
     await page.clock.setFixedTime(NU);

@@ -2,7 +2,7 @@
 
 Webapp die laat zien of je op een plek in Nederland met je drone mag vliegen (open categorie) en of het weer binnen de limieten van je drone valt.
 
-> Hulpmiddel, geen officiële bron. Doe de laatste controle in [GoDrone](https://map.godrone.nl/). Vul geen persoonsgegevens in.
+> Hulpmiddel, geen officiële bron. Doe de laatste controle in [GoDrone](https://map.godrone.nl/).
 
 ## Bronnen
 
@@ -17,7 +17,7 @@ Webapp die laat zien of je op een plek in Nederland met je drone mag vliegen (op
 - **Hoogspanning vanaf 110 kV** (lijnen, kabels en stations): [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap-bijdragers, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), opgehaald op 16 december 2026, voor de kaart en de afstand tot het hoogspanningsnet, vereenvoudigd tot ongeveer 3 m
 - **Autosnelwegen en autowegen onder 80 km/u**: [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap-bijdragers, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), opgehaald op 16 december 2026, als aanvulling op de wegen van Rijkswaterstaat
 - **Achtergrondkaart**: [BRT Achtergrondkaart, Kadaster via PDOK](https://www.pdok.nl/introductie/-/article/basisregistratie-topografie-achtergrondkaarten-brt-a-), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.nl)
-- **Zoeken op plaats**: [PDOK Locatieserver](https://api.pdok.nl/bzk/locatieserver/search/v3_1/ui/), alleen plaatsnamen
+- **Zoeken op plaats, wijk of buurt**: [TOP10NL](https://api.pdok.nl/brt/top10nl/ogc/v1) en [Bestuurlijke Gebieden](https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1), Kadaster via PDOK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.nl), opgehaald op 16 december 2026, bewerkt tot één punt in de bebouwing per plaats
 - **Weer**: [Open-Meteo](https://open-meteo.com/en/docs/knmi-api) met het KNMI-model (`knmi_seamless`); de regenkans daarin komt van [ECMWF](https://open-meteo.com/en/docs/ecmwf-api), [CC BY 4.0, gratis voor niet-commercieel gebruik](https://open-meteo.com/en/terms)
 - **Kp-index**: [NOAA SWPC](https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json), [publiek domein](https://www.weather.gov/disclaimer)
 - **Dronelimieten**: de specificatiepagina's van DJI, bijvoorbeeld [Mini 4 Pro](https://www.dji.com/mini-4-pro/specs) en [Mavic Mini](https://www.dji.com/support/product/mavic-mini)
@@ -55,11 +55,11 @@ Uit de [Regeling onbemande luchtvaartuigen](https://wetten.overheid.nl/BWBR00445
 De toets staat in `public/infrastructuur.js` en telt een marge op voor de breedte van de weg en de nauwkeurigheid van de kaart. Tunnels tellen mee, want de regeling kent daarvoor geen uitzondering. Een tramlijn geeft 'let op': de regeling zegt niet of dat een spoorlijn is.
 
 ## Privacy
-Geen account, cookies of statistieken. Je keuze van drone, hoogte en A2-certificaat blijft in je browser. Je locatie en gekozen punt worden niet bewaard en gaan niet naar deze server.
+Geen account, cookies of statistieken. Je keuze van drone, hoogte en A2-certificaat blijft in je browser. Je locatie en gekozen punt worden niet bewaard en gaan niet naar deze server. Wat je zoekt, blijft in je browser.
 
 Je browser haalt gegevens ook rechtstreeks op bij andere diensten:
 - **Open-Meteo** (weer) krijgt een punt dat op ongeveer een kilometer is afgerond.
-- **PDOK** (kaart en zoeken) ziet welk kaartdeel je bekijkt en op welke plaatsnaam je zoekt. Na 'Mijn locatie' is dat kaartdeel je omgeving.
+- **PDOK** (kaart) ziet welk kaartdeel je bekijkt. Na 'Mijn locatie' is dat kaartdeel je omgeving.
 - **NOAA** (Kp-index) krijgt geen locatie.
 
 Deze site en deze drie diensten zien je IP-adres.
@@ -70,15 +70,15 @@ Deze site en deze drie diensten zien je IP-adres.
 Elke push naar `main` bouwt een nieuw image op `ghcr.io`, als de tests slagen.
 
 ## Ontwikkelen
-`npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. `npm run infra` ververst wegen, spoor en hoogspanning (download van ruim 300 MB, niet in de dagelijkse verversing; doe dit een paar keer per jaar en werk dan de peildata hierboven bij). Beide scripts weigeren verdachte gegevens en laten dan de vorige goede versie staan. Weigert een script omdat er echt veel minder gebieden of lijnen zijn, controleer dat dan bij de bron en gebruik `npm run zones -- --minder-mag` of `npm run infra -- --minder-mag`. Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`.
+`npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. `npm run infra` ververst wegen, spoor en hoogspanning (download van ruim 300 MB, niet in de dagelijkse verversing; doe dit een paar keer per jaar en werk dan de peildata hierboven bij). `npm run plaatsen` ververst de lijst voor het zoekveld (download van ongeveer 150 MB; een keer per jaar is genoeg). De scripts weigeren verdachte gegevens en laten dan de vorige goede versie staan. Weigert een script omdat er echt veel minder gebieden of lijnen zijn, controleer dat dan bij de bron en gebruik `npm run zones -- --minder-mag`, `npm run infra -- --minder-mag` of `npm run plaatsen -- --minder-mag`. Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`.
 
 ## Testen
 - `npm test`: regels, zonedata, server en ophaalscript. Heeft geen installatie of internet nodig.
-- `npm ci` en daarna `npm run test:browser`: de app in Chrome, met nepantwoorden voor weer, Kp-index en plaatszoeker. Chrome moet geïnstalleerd zijn.
+- `npm ci` en daarna `npm run test:browser`: de app in Chrome, met nepantwoorden voor weer, Kp-index en de plaatsenlijst. Chrome moet geïnstalleerd zijn.
 - `npm run test:bron`: controleert of de echte bronnen nog de verwachte vorm hebben. Draait elke maandag op GitHub en houdt publiceren niet tegen.
 
-Faalt een van de eerste twee, dan komt er geen nieuw image. De tests gebruiken poort 8206 en alleen openbare plekken; zet er geen persoonsgegevens in.
+Faalt een van de eerste twee, dan komt er geen nieuw image. De tests gebruiken poort 8206 en alleen openbare plekken.
 
 De browsertests gebruiken [Playwright](https://playwright.dev/) (Apache-2.0), alleen bij het ontwikkelen; het zit niet in het image. De andere tests gebruiken de testfunctie van [Node.js](https://nodejs.org/api/test.html) (MIT).
 
-De bestanden in `test/voorbeeld/` zijn sterk ingekorte en aangepaste voorbeelden, met de opbouw en enkele waarden van een [pagina van het ministerie van IenW](https://www.luchtvaartindetoekomst.nl/onderwerpen/o/onbemande-luchtvaart) en het zonebestand dat daar staat. Gebruik ze niet als zonedata. De antwoorden voor weer, Kp-index, plaatszoeker, natuur en landsgrens zijn verzonnen.
+De bestanden in `test/voorbeeld/` zijn sterk ingekorte en aangepaste voorbeelden, met de opbouw en enkele waarden van een [pagina van het ministerie van IenW](https://www.luchtvaartindetoekomst.nl/onderwerpen/o/onbemande-luchtvaart) en het zonebestand dat daar staat. Gebruik ze niet als zonedata. De antwoorden voor weer, Kp-index, plaatsen, natuur en landsgrens zijn verzonnen.

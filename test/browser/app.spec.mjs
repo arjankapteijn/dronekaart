@@ -65,11 +65,25 @@ test("oordeel: noemt een luchthaven met twee zones maar één keer", async ({ pa
   expect((await page.locator(".kop dd").first().innerText()).match(/luchthaven Schiphol/gi)).toHaveLength(1);
 });
 
-test("zoeken: een postcode of huisnummer gaat niet naar buiten", async ({ page, nep }) => {
+test("zoeken op plaats: de app zegt dat dit het midden is, tot je zelf een plek aantikt", async ({ page }) => {
   await page.goto("/");
-  await zoek(page, "Domplein 29");
-  await expect(page.locator("#treffers")).not.toBeEmpty();
-  expect(nep.verzoeken.filter((u) => u.pathname.includes("/locatieserver/"))).toEqual([]);
+  await zoek(page, "Domplein");
+  await page.locator("#treffers").getByRole("button").click();
+  await expect(page.locator("#melding")).toContainText("midden van Domplein");
+  await page.locator("#kaart").click();
+  await expect(page.locator("#melding")).toBeHidden();
+});
+
+test("zoeken: suggesties tijdens het typen, en de zoektekst gaat nergens heen", async ({ page, nep }) => {
+  const naarBuiten = [];
+  page.on("request", (r) => naarBuiten.push(decodeURIComponent(r.url()) + (r.postData() ?? "")));
+  await page.goto("/");
+  await page.locator("#plaats").pressSequentially("domp");
+  await expect(page.locator("#treffers").getByRole("button")).toHaveText(/Domplein/);
+  await zoek(page, "Voorbeeldstraat 29");
+  await expect(page.locator("#treffers")).toContainText("Niets gevonden");
+  expect(naarBuiten.filter((u) => /domp|voorbeeldstraat/i.test(u))).toEqual([]);
+  expect(nep.verzoeken.filter((u) => u.hostname === "api.pdok.nl")).toEqual([]);
 });
 
 test("vlieghoogte aanpassen verandert het oordeel", async ({ page, context }) => {
@@ -157,7 +171,6 @@ for (const width of [320, 390, 834, 1440]) test(`'Mijn locatie' staat naast het 
   expect(Math.abs(knop.y - veld.y)).toBeLessThanOrEqual(1);
   expect(Math.min(knop.width, knop.height)).toBeGreaterThanOrEqual(44);
   expect(knop.x + knop.width).toBeLessThanOrEqual(width);
-  await expect(page.getByText("Geen adres of persoonsgegevens invullen.")).toBeVisible();
   for (const open of [false, true]) {
     await page.locator("#legenda").evaluate((e, o) => { e.open = o; }, open);
     expect(await overlap()).toEqual([]);
