@@ -7,6 +7,7 @@ export const PLEK = {
   domplein: { latitude: 52.0907, longitude: 5.1214 }, // geen zone
   schiphol: { latitude: 52.3095, longitude: 4.7612 }, // verboden
   dwingeloo: { latitude: 52.834, longitude: 6.369 }, // Brink: hooguit 30 m
+  aalsmeer: { latitude: 52.2624, longitude: 4.7604 }, // twee zones van dezelfde luchthaven
   deventer: { latitude: 52.2515, longitude: 6.1606 }, // Brink: geen zone, wel een op ongeveer 240 m
 };
 
