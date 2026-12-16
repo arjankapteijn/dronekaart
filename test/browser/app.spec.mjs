@@ -104,6 +104,34 @@ for (const width of [320, 390])
     expect(await breedte()).toBeLessThanOrEqual(width);
   });
 
+for (const width of [320, 390]) test(`tekst op 200% past op ${width} px: niets steekt uit en niets schuift opzij`, async ({ page, nep }) => {
+  await page.setViewportSize({ width, height: 700 });
+  await page.goto("/");
+  await page.evaluate(() => { document.documentElement.style.fontSize = document.body.style.fontSize = "32px"; });
+  const past = async () => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    // Ook binnen een vlak: gemeten op de tekst zelf, want die kan buiten zijn eigen element steken.
+    expect(await page.evaluate(() => [...document.querySelectorAll("#instelvak summary, .kop, #details > :not(#uren)")].flatMap((vak) => {
+      const rand = vak.getBoundingClientRect().right + 1, tekst = document.createTreeWalker(vak, NodeFilter.SHOW_TEXT), uit = [], bereik = document.createRange();
+      while (tekst.nextNode()) {
+        bereik.selectNodeContents(tekst.currentNode);
+        if (!tekst.currentNode.parentElement.closest(".sr") && bereik.getBoundingClientRect().right > rand) uit.push(tekst.currentNode.data);
+      }
+      return uit;
+    }))).toEqual([]);
+  };
+  await past();
+  for (const [plaats, niveau, weerLukt] of [["Domplein", 0, true], ["Schiphol", 2, true], ["Domplein", 1, false]]) {
+    nep.weerLukt = weerLukt;
+    await zoek(page, plaats);
+    await page.locator("#treffers").getByRole("button").click();
+    await verwachtNiveau(page, niveau);
+    await past();
+  }
+  await page.locator("#instelvak").evaluate((e) => { e.open = true; });
+  await past();
+});
+
 for (const width of [320, 390, 834, 1440]) test(`'Mijn locatie' staat naast het zoekveld en niets overlapt op ${width} px`, async ({ page, context }) => {
   await page.setViewportSize({ width, height: 700 });
   await page.goto("/");

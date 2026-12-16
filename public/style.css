@@ -60,15 +60,18 @@ button:hover{background:var(--zacht)}
 /* Oordeel */
 .kop{margin-top:8px;padding:16px 16px 4px;border-radius:14px;color:#fff}
 .kop.n0{background:var(--goed)}.kop.n1{background:var(--amber);color:var(--inkt)}.kop.n2{background:var(--fout)}
-.kop strong{display:flex;align-items:center;gap:10px;font-size:1.5rem;line-height:1.15;letter-spacing:-.01em}
+.kop strong{display:flex;align-items:center;gap:10px;font-size:min(1.5rem,12vw);line-height:1.15;letter-spacing:-.01em}
 .kop strong svg{width:32px;height:32px}
-.kop dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:12px 0 10px}.kop dt{font-weight:600}.kop dd{margin:0;display:flex;gap:7px}.kop dd svg{width:18px;height:18px;margin-top:3px}
+.kop dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:12px 0 10px}.kop dt{font-weight:600}.kop dd{margin:0;display:flex;gap:7px}.kop dd svg{width:18px;height:18px;margin-top:3px}
 .kop a{display:flex;align-items:center;min-height:44px;padding:8px 0;color:inherit;font-weight:600;border-top:1px solid;border-color:color-mix(in srgb,currentColor 30%,transparent);text-underline-offset:3px}
 .kop button{width:100%;margin-bottom:12px;border:0;background:var(--inkt);color:#fff}.kop.n2 button{background:#fff;color:var(--fout)}
 .kop :focus-visible{outline-color:currentColor}
 .i{flex:none;width:20px;height:20px}.teken{fill:none;stroke:var(--t,#fff);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .i.n0{color:var(--goed)}.i.n1{color:var(--let)}.i.n2{color:var(--fout)}
 .kop .i{color:inherit}.kop.n0 .i{--t:var(--goed)}.kop.n1 .i{--t:var(--amber)}.kop.n2 .i{--t:var(--fout)}
+
+/* Grote tekst op een smal scherm: oordeel en weertabel groeien begrensd mee, en te lange woorden breken af in plaats van iets buiten beeld te duwen. */
+#paneel{overflow-wrap:break-word}.kop dd,#instelvak summary{overflow-wrap:anywhere}.kop dl,table{font-size:min(1rem,8vw)}.kop dd>:last-child,#instelvak summary>:first-child{min-width:0}.knop{flex:none}
 
 /* Instellingen */
 #instelvak{margin-top:12px;border:1px solid var(--lijn);border-radius:14px}
