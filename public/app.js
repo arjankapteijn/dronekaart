@@ -1,6 +1,6 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const { zones, meta } = window.ZONES, { natura, grens } = window.NATUUR, R = window.REGELS;
+  const { zones, meta } = window.ZONES, { natura, grens } = window.NATUUR, R = window.REGELS, I = window.INFRA;
   const el = (tag, cls, tekst) => { const n = document.createElement(tag); if (cls) n.className = cls; if (tekst != null) n.textContent = tekst; return n; };
   const tijd = (d, o) => new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", ...o }).format(d);
   const WOORD = ["Geen belemmering", "Let op", "Niet vliegen"];
@@ -60,6 +60,32 @@
       zonelaag.addLayer(z.cirkel ? L.circle([z.cirkel[1], z.cirkel[0]], { ...s, radius: z.cirkel[2] }) : L.polygon(z.vlak.map(ll), s));
     }
   }
+  // Wegen, spoor en hoogspanning: groot bestand, dus los laden. Tot het er is, geeft de toets 'let op'.
+  let infra = null, infraBezig = false;
+  const infralaag = L.layerGroup([], { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Rijkswaterstaat' }).addTo(kaart);
+  function laadInfra() {
+    if (infra || infraBezig) return;
+    infraBezig = true;
+    const s = el("script"), klaar = () => { infraBezig = false; s.remove(); toon(); tekenInfra(); };
+    s.src = "data/infra.js";
+    s.onload = () => { try { infra = I.lees(window.INFRADATA); $("infraversie").textContent = `Wegen: stand ${tijd(new Date(window.INFRADATA.meta.wegen), { dateStyle: "long" })}. Spoor en hoogspanning: ${tijd(new Date(window.INFRADATA.meta.osm), { dateStyle: "long" })}.`; } catch (e) { console.error(e); } klaar(); };
+    s.onerror = klaar;
+    document.head.append(s);
+  }
+  // Per soort: schakelaar in de legenda, kleur en (onder de grond) streepjes.
+  const INFRASTIJL = { weg: ["wegaan", "#6a3fb0"], spoor: ["spooraan", "#222"], spoortunnel: ["spooraan", "#222", "5 6"], tram: ["spooraan", "#777"], hoogspanning: ["stroomaan", "#0a6fb5"], kabel: ["stroomaan", "#0a6fb5", "5 6"], station: ["stroomaan", "#0a6fb5"] };
+  function tekenInfra() {
+    infralaag.clearLayers();
+    if (!infra || kaart.getZoom() < 12) return;
+    const b = kaart.getBounds().pad(0.2);
+    for (const [soort, [schakelaar, color, dashArray]] of Object.entries(INFRASTIJL)) {
+      if (!$(schakelaar).checked) continue;
+      const lijnen = I.inBeeld(infra, soort, b.getWest(), b.getSouth(), b.getEast(), b.getNorth()).map(ll);
+      if (lijnen.length) infralaag.addLayer(L.polyline(lijnen, { interactive: false, color, dashArray, weight: 2.5, opacity: 0.8 }));
+    }
+  }
+  kaart.on("moveend", tekenInfra);
+  for (const id of ["wegaan", "spooraan", "stroomaan"]) $(id).onchange = tekenInfra;
   let pin, cirkel;
   function kies(lat, lon, zoom, marge = 0) {
     punt = { lat, lon, marge };
@@ -68,7 +94,7 @@
     pin.setLatLng([lat, lon]);
     if (zoom) kaart.setView([lat, lon], zoom);
     $("plaats").value = ""; $("treffers").replaceChildren(); document.body.className = "gekozen";
-    uren = null; weerfout = ""; uur = 0; toon(); haalWeer();
+    uren = null; weerfout = ""; uur = 0; laadInfra(); toon(); haalWeer();
     scrollTo(0, 0); $("paneel").scrollTop = 0;
   }
   kaart.on("click", (e) => { meld(""); kies(e.latlng.lat, e.latlng.lng); });
@@ -114,6 +140,8 @@
     }
     if (!inNL) items.unshift({ naam: "Buiten de Nederlandse landsgrens", niveau: 2, uitleg: "Deze kaart kent alleen Nederlandse zones. Gebruik de dronekaart van het land zelf." });
     for (const n of natura) if (n.vlakken.some((v) => R.inVlak(lon, lat, v))) items.push({ naam: `Natura 2000: ${n.naam}`, niveau: 1, uitleg: "Hier kunnen extra regels gelden. Vraag het na bij de provincie of de terreinbeheerder." });
+    const lijnen = I.toets(infra, lon, lat, k.sub, marge);
+    items.push(...lijnen.items);
     items.sort((a, b) => b.niveau - a.niveau);
     const rijen = uren ? R.weer(uren[uur], k.drone, k.hoogte) : null;
     const licht = R.daglicht(uren ? uren[uur].t : Math.floor(Date.now() / 36e5) * 3600);
@@ -123,7 +151,7 @@
     const kop = el("div", `kop n${n}`), titel = el("strong"), dl = el("dl");
     titel.append(icoon(n, ""), ["Geen belemmering gevonden", "Let op: eerst controleren", "Niet vliegen"][n]);
     const regel = (wat, niveau, tekst) => { const dd = el("dd"); dd.append(icoon(niveau), el("span", "", tekst)); dl.append(el("dt", "", wat), dd); };
-    regel("Plek", nz, nz ? oorzaken(items.filter((z) => z.niveau === nz).map((z) => z.naam)) : "Geen actieve zone gevonden");
+    regel("Plek", nz, nz ? oorzaken(items.filter((z) => z.niveau === nz).map((z) => z.naam)) : "Geen beperking gevonden");
     regel("Weer", nw, !rijen ? (weerfout ? "Niet gecontroleerd" : "Wordt opgehaald...") : nw ? oorzaken(rijen.filter((r) => r.niveau === nw && r.naam !== "Daglicht").map((r, i) => (i && !r.naam.startsWith("Kp") ? weernaam(r).toLowerCase() : weernaam(r)))) : "Binnen de limieten van je drone");
     // Binnen de daglichtperiode volstaan de tijden; anders staat hier wat je moet weten. De volledige uitleg staat onder het weer.
     regel("Licht", licht.niveau, licht.niveau === 2 ? licht.uitleg : licht.niveau ? licht.waarde[0].toUpperCase() + licht.waarde.slice(1) : licht.grens);
@@ -133,11 +161,12 @@
     if (weerfout) { const b = el("button", "", "Weer opnieuw ophalen"); b.type = "button"; b.onclick = () => { weerfout = ""; toon(); haalWeer(); }; kop.append(b); }
     kop.append(a); vak.append(kop);
 
-    rest.append(el("h2", "", "Zones op dit punt"));
-    if (!items.length) rest.append(el("p", "stil", "Geen zone uit het officiële bestand en geen Natura 2000-gebied."));
+    rest.append(el("h2", "", "Op dit punt"));
+    if (!items.length) rest.append(el("p", "stil", "Geen zone uit het officiële bestand, geen Natura 2000-gebied en geen weg, spoor of hoogspanning te dichtbij."));
     const ul = el("ul", "zones");
     for (const z of items) { const li = el("li"), d = el("div"); d.append(el("b", "", z.naam[0].toUpperCase() + z.naam.slice(1)), el("span", "", z.uitleg)); if (z.id) d.append(el("small", "", ` Zone ${z.id}`)); li.append(icoon(z.niveau, z.niveau ? WOORD[z.niveau] : "Nu niet actief"), d); ul.append(li); }
     rest.append(ul);
+    if (lijnen.dichtbij) rest.append(el("p", "stil", `Verder in de buurt: ${lijnen.dichtbij}.`));
 
     const weerkop = el("h2", "", "Weer"); if (uren) weerkop.append(el("small", "", tijd(moment, { weekday: "long", hour: "2-digit", minute: "2-digit" }))); rest.append(weerkop);
     if (weerfout) rest.append(el("p", "", weerfout));
@@ -164,7 +193,7 @@
     bron.href = "https://wetten.overheid.nl/jci1.3:c:BWBR0035899&artikel=18"; bron.target = "_blank"; bron.rel = "noopener"; wet.append(bron, "."); rest.append(wet);
     rest.append(el("h2", "", "Dit staat niet op de kaart"));
     const c = el("ul", "check");
-    for (const t of ["Tijdelijke vliegverboden (NOTAM's) en evenementen", "Spoorlijnen, hoogspanningslijnen en wegen vanaf 80 km/u", "Lokale regels, mensen en obstakels ter plekke"]) c.append(el("li", "", t));
+    for (const t of ["Tijdelijke vliegverboden (NOTAM's) en evenementen", "Een deel van de ondergrondse hoogspanningskabels, en wegen waarvan de snelheid niet bekend is", "Lokale regels, mensen en obstakels ter plekke"]) c.append(el("li", "", t));
     rest.append(c);
   }
 
@@ -211,5 +240,5 @@
   if (oud) $("versie").className = "oud";
   // Op een breed scherm is er ruimte om alles open te tonen.
   if (matchMedia("(min-width:801px)").matches) $("legenda").open = $("instelvak").open = true;
-  toonInstellingen(); tekenZones();
+  toonInstellingen(); tekenZones(); laadInfra();
 })();

@@ -34,6 +34,10 @@
         <li><i class="k rood"></i>Verboden</li>
         <li><i class="k oranje"></i>Met voorwaarden</li>
         <li><label><i class="k groen"></i>Natura 2000<input type="checkbox" id="natuuraan" checked></label></li>
+        <li><label><i class="k lijn paars"></i>Wegen 80+ km/u<input type="checkbox" id="wegaan" checked></label></li>
+        <li><label><i class="k lijn zwart"></i>Spoor en tram<input type="checkbox" id="spooraan" checked></label></li>
+        <li><label><i class="k lijn blauw"></i>Hoogspanning<input type="checkbox" id="stroomaan" checked></label></li>
+        <li class="stil">Zoom in voor de lijnen</li>
       </ul>
     </details>
     <p id="melding" role="status" hidden></p>
@@ -65,10 +69,12 @@
     <footer>
       <p>Hulpmiddel voor de open categorie in Nederland, geen officiële bron. Je bent als piloot zelf verantwoordelijk.</p>
       <p id="versie"></p>
+      <p id="infraversie"></p>
       <details>
         <summary>Privacy en bronnen</summary>
         <p>Vul geen adressen of persoonsgegevens in. Je keuze van drone, hoogte en A2-certificaat blijft in deze browser. Je locatie en gekozen punt worden niet bewaard en gaan niet naar de server van deze app. Open-Meteo (weer) krijgt een punt dat is afgerond op ongeveer een kilometer. PDOK (kaart en zoeken) ziet welk kaartdeel je bekijkt en op welke plaatsnaam je zoekt. Na 'Mijn locatie' is dat kaartdeel je omgeving. NOAA (Kp-index) krijgt geen locatie. Deze site en deze drie diensten zien je IP-adres.</p>
         <p>Zones: ministerie van IenW. Natuur: RVO via PDOK. Kaart en landsgrens: Kadaster via PDOK (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>; landsgrens vereenvoudigd). Plaatsen zoeken: PDOK. Weer: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> met KNMI-model en regenkans van ECMWF (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Kp-index: NOAA. Kaartweergave: <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a>.</p>
+        <p>Wegen: Rijkswaterstaat. Spoor, hoogspanning en autowegen: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bijdragers</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>).</p>
       </details>
     </footer>
   </section>
@@ -79,6 +85,7 @@
 <script src="drones.js"></script>
 <script src="daglicht.js"></script>
 <script src="regels.js"></script>
+<script src="infrastructuur.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
