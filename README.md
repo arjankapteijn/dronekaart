@@ -15,12 +15,12 @@ Niet op de kaart: NOTAM's, evenementen, spoorlijnen, hoogspanningslijnen en wege
 Geen account, cookies of statistieken. Locaties gaan niet naar deze server. De weerdienst krijgt een punt dat op ongeveer een kilometer is afgerond; de kaartdienst ziet welk kaartdeel je bekijkt.
 
 ## Draaien
-`docker compose up -d` met [compose.yaml](compose.yaml), achter een reverse proxy met https (nodig voor de locatie). De container ververst de zones elke dag zelf.
+`docker compose up -d` met [compose.yaml](compose.yaml), achter een reverse proxy met https (nodig voor de locatie). De container ververst de zones elke dag zelf. Een bestand dat niet klopt of nog niet geldt, neemt hij niet over: dan blijven de vorige zones staan, en na drie dagen waarschuwt de app.
 
 Elke push naar `main` bouwt een nieuw image op `ghcr.io`, als de tests slagen.
 
 ## Ontwikkelen
-`npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`.
+`npm start` start de app, `npm test` draait de controles en `npm run zones` ververst de zones in het image. Weigert dat omdat er echt veel minder gebieden zijn, controleer dat dan bij de bron en gebruik `npm run zones -- --minder-mag`. Drones staan in `public/drones.js`, de beoordelingsregels in `public/regels.js`.
 
 ## Testen
 - `npm test`: regels, zonedata, server en ophaalscript. Heeft geen installatie of internet nodig.

@@ -24,6 +24,20 @@ test("locatie geweigerd: uitleg, en de kaart aantikken werkt nog", async ({ page
   await verwachtNiveau(page, /[012]/);
 });
 
+test("zones van meer dan drie dagen oud: de app waarschuwt", async ({ page, context }) => {
+  let dagen = 2;
+  await context.route("**/data/zones.js", async (route) => {
+    const r = await route.fetch(), opgehaald = new Date(NU.getTime() - dagen * 864e5).toISOString();
+    await route.fulfill({ response: r, body: (await r.text()).replace(/"opgehaald":"[^"]+"/, `"opgehaald":"${opgehaald}"`) });
+  });
+  await page.goto("/");
+  await expect(page.locator("#versie")).toContainText("opgehaald op");
+  await expect(page.locator("#versie")).not.toContainText("verouderd");
+  dagen = 4;
+  await page.reload();
+  await expect(page.locator("#versie")).toContainText("verouderd");
+});
+
 test("onnauwkeurige locatie: waarschuwt voor een zone binnen de foutmarge", async ({ page, context }) => {
   await staOp(context, PLEK.deventer, 10);
   await page.goto("/");
