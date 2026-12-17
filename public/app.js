@@ -45,6 +45,7 @@ function toon() {
     ...beoordeelPlek(gegevens, plek, { ...gekozen, datum: moment }),
     rijen: uren && beoordeel(uren[uur]),
     licht: daglicht(uren ? uren[uur].t : ditUur()),
+    plek,
     weerfout,
     uren,
     uur,

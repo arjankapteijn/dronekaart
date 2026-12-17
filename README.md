@@ -165,6 +165,8 @@ Je browser vraagt ook gegevens op bij drie andere diensten. Deze site en deze di
 | PDOK | Kaart | Het deel van de kaart dat je bekijkt |
 | NOAA | Zonnestorm | Geen locatie |
 
+Klik je op de link naar GoDrone? Dan krijgt GoDrone je plek, zodat de kaart daar opent.
+
 ## Bronnen
 
 ### Gegevens
