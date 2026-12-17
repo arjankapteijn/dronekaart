@@ -567,7 +567,7 @@ footer summary {
 @media (min-width: 48em) {
   main {
     display: grid;
-    grid-template-columns: 24rem 1fr;
+    grid-template-columns: clamp(24rem, 32vw, 27rem) 1fr; /* breder op grote schermen, ook met een vaste scrollbalk */
     height: 100svh;
   }
   #paneel {
