@@ -23,7 +23,7 @@ export default {
     weerOnbekend: "Niet gecontroleerd",
     weerOpnieuw: "Weer opnieuw ophalen",
     enNog: (n) => ` en nog ${n}`,
-    godrone: "Controleer ook in GoDrone",
+    godrone: "Controleer tijdelijke vliegverboden in GoDrone",
   },
 
   // Drone en hoogte

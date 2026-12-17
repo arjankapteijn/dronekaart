@@ -47,7 +47,7 @@ Deze grenzen komen niet uit een wet of bron:
 
 ### Wat niet op de kaart staat
 
-- NOTAM's (tijdelijke vliegverboden)
+- NOTAM's (tijdelijke vliegverboden). Er is geen open bron voor NOTAM's. LVNL deelt ze niet met andere apps (navraag december 2026). Controleer ze daarom in GoDrone. De app zegt dat onder elk oordeel.
 - Evenementen
 - Bebouwing (belangrijk in A3)
 - Een deel van de hoogspanningskabels in de grond
@@ -164,6 +164,8 @@ Je browser vraagt ook gegevens op bij drie andere diensten. Deze site en deze di
 | Open-Meteo | Weer | Je plek, afgerond op ongeveer 1 km |
 | PDOK | Kaart | Het deel van de kaart dat je bekijkt |
 | NOAA | Zonnestorm | Geen locatie |
+
+Klik je op de link naar GoDrone? Dan krijgt GoDrone je plek, zodat de kaart daar opent.
 
 ## Bronnen
 

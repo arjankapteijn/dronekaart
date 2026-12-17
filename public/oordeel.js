@@ -4,6 +4,8 @@ import { $, dagtijd, el, icoon, link, tijd } from "./scherm.js";
 import T from "./teksten.js";
 
 const hoofdletter = (tekst) => tekst[0].toUpperCase() + tekst.slice(1);
+// GoDrone opent op dezelfde plek, zoals de link die GoDrone zelf maakt.
+const godrone = ({ lat, lon }) => `https://map.godrone.nl/#loc=${lat.toFixed(5)},${lon.toFixed(5)},15`;
 
 // Noemt de oorzaken van het zwaarste niveau, elk één keer en hooguit twee bij naam.
 // Een code tussen haakjes staat onder 'Op deze plek'.
@@ -34,7 +36,7 @@ function lichtregel({ licht }) {
   return [T.oordeel.licht, licht.niveau, tekst];
 }
 
-// stand: { items, dichtbij, rijen, licht, weerfout, uren, uur, moment }.
+// stand: { items, dichtbij, rijen, licht, plek, weerfout, uren, uur, moment }.
 export function tekenOordeel(stand, { opnieuw }) {
   const regels = [plekregel(stand), weerregel(stand), lichtregel(stand)];
   const niveau = Math.max(...regels.map((regel) => regel[1]));
@@ -50,7 +52,7 @@ export function tekenOordeel(stand, { opnieuw }) {
       el("strong", {}, icoon(niveau, ""), niveau ? T.niveau[niveau] : T.oordeel.goed),
       lijst,
       stand.weerfout && el("button", { type: "button", onclick: opnieuw }, T.oordeel.weerOpnieuw),
-      link(T.oordeel.godrone, "https://map.godrone.nl/"),
+      link(T.oordeel.godrone, godrone(stand.plek)),
     ),
   );
 }

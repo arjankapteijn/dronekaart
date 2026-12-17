@@ -20,6 +20,8 @@ test("locatie toegestaan: oordeel op je eigen plek, weer op een afgerond punt", 
   await verwachtNiveau(page, 0);
   const { searchParams } = nep.verzoeken.find((u) => u.hostname === "api.open-meteo.com");
   expect([searchParams.get("latitude"), searchParams.get("longitude")]).toEqual(["52.09", "5.12"]);
+  // De link naar GoDrone opent op dezelfde plek.
+  await expect(page.locator("#oordeel a")).toHaveAttribute("href", "https://map.godrone.nl/#loc=52.09070,5.12140,15");
 });
 
 test("locatie geweigerd: uitleg, en de kaart aantikken werkt nog", async ({ page }) => {
