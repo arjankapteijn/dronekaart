@@ -43,6 +43,8 @@ const test = basis.extend({
   },
 });
 test.use({ serviceWorkers: "allow" });
+// Een herstart en een nieuwe versie ophalen kost meer tijd dan een gewone test.
+test.describe.configure({ timeout: 45_000 });
 
 const geinstalleerd = (page) => page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
 const opslag = (page) => page.evaluate(() => caches.keys());
@@ -54,10 +56,10 @@ test("komt vanzelf in beeld als je nog niets deed, en ruimt de oude op", async (
   const [oud] = await opslag(page);
   await server.nieuweVersie();
   await page.reload();
-  await expect(tekst(page)).toContainText("Nieuwe tekst");
-  const nu = await opslag(page);
-  expect(nu).toHaveLength(1);
-  expect(nu[0]).not.toBe(oud);
+  // De nieuwe versie haalt eerst alle bestanden op. Op een drukke testserver kan dat even duren.
+  await expect(tekst(page)).toContainText("Nieuwe tekst", { timeout: 20_000 });
+  await expect.poll(() => opslag(page)).toHaveLength(1);
+  expect((await opslag(page))[0]).not.toBe(oud);
 });
 
 test("onderbreekt je niet als je al een plek hebt", async ({ page, context, server }) => {
