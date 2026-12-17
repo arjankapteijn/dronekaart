@@ -2,6 +2,10 @@
 
 Deze webapp laat zien of je op een plek in Nederland met je drone mag vliegen. De app controleert ook het weer en het daglicht. De app is voor de open categorie.
 
+**Open de app:** [drone.arjankapteijn.nl](https://drone.arjankapteijn.nl/)
+
+![Dronekaart op het Domplein in Utrecht: links het oordeel, rechts de kaart met zones, spoor, wegen en hoogspanning](docs/scherm.jpg)
+
 > **Let op:** de app is een hulpmiddel en geen officiële bron. Controleer elke plek ook in [GoDrone](https://map.godrone.nl/).
 
 **Inhoud:** [Oordeel](#oordeel) · [Installeren](#installeren) · [Ontwikkelen](#ontwikkelen) · [Gegevens verversen](#gegevens-verversen) · [Privacy](#privacy) · [Bronnen](#bronnen)
